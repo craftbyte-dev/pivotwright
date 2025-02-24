@@ -1,0 +1,5 @@
+/pivotwright
+/pivotwright.exe
+*.test
+*.out
+/dist/
