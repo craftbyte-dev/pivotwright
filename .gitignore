@@ -3,3 +3,5 @@
 *.test
 *.out
 /dist/
+# what a local fuzz run finds goes into a test as a seed, not a corpus file
+testdata/fuzz/
