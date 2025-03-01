@@ -43,6 +43,7 @@ type Point struct {
 	Radius   float64
 	Flow     float64 // in the pipe just before the outlet takes its share
 	Loss     float64 // friction head lost from the pivot point to here, m
+	Rise     float64 // ground here above the ground at the pivot point, m
 	Pressure float64 // in the pipe at the outlet, Pa
 }
 
@@ -79,14 +80,33 @@ func loss(m machine.Machine, f Friction, q, a, b float64) float64 {
 	return h
 }
 
-// Lateral works out the pressure at each outlet given the flow each one takes, the flow
-// still going on to an end gun past the last outlet, and the pressure at the pivot point
-// at the height of the lateral.
-func Lateral(m machine.Machine, outlets []machine.Outlet, q []float64, endFlow, inlet float64, f Friction) ([]Point, error) {
+// Conditions are what the pressure along a lateral depends on besides its outlets.
+type Conditions struct {
+	Friction Friction
+	// EndFlow is carried past the last outlet to an end gun.
+	EndFlow float64
+	// Elevation is the height of the ground at radius r above the ground at the pivot
+	// point, where the lateral is standing; nil for level ground.
+	Elevation func(r float64) float64
+}
+
+func (c Conditions) rise(r float64) float64 {
+	if c.Elevation == nil {
+		return 0
+	}
+	return c.Elevation(r) - c.Elevation(0)
+}
+
+// Lateral works out the pressure at each outlet given the flow each one takes and the
+// pressure at the pivot point at the height of the lateral.
+func Lateral(m machine.Machine, outlets []machine.Outlet, q []float64, inlet float64, c Conditions) ([]Point, error) {
 	if len(q) != len(outlets) {
 		return nil, fmt.Errorf("%d flows for %d outlets", len(q), len(outlets))
 	}
-	carried := endFlow
+	if c.Friction == nil {
+		return nil, fmt.Errorf("no friction formula")
+	}
+	carried := c.EndFlow
 	for _, v := range q {
 		if v < 0 || math.IsNaN(v) {
 			return nil, fmt.Errorf("an outlet flow of %v", v)
@@ -96,8 +116,9 @@ func Lateral(m machine.Machine, outlets []machine.Outlet, q []float64, endFlow, 
 	points := make([]Point, len(outlets))
 	head, r := 0.0, 0.0
 	for i, o := range outlets {
-		head += loss(m, f, carried, r, o.Radius)
-		points[i] = Point{Outlet: o.Number, Radius: o.Radius, Flow: carried, Loss: head, Pressure: inlet - head*Gamma}
+		head += loss(m, c.Friction, carried, r, o.Radius)
+		z := c.rise(o.Radius)
+		points[i] = Point{Outlet: o.Number, Radius: o.Radius, Flow: carried, Loss: head, Rise: z, Pressure: inlet - (head+z)*Gamma}
 		carried -= q[i]
 		r = o.Radius
 	}
@@ -105,15 +126,15 @@ func Lateral(m machine.Machine, outlets []machine.Outlet, q []float64, endFlow, 
 }
 
 // InletFor is the pivot pressure that leaves `end` at the last outlet.
-func InletFor(m machine.Machine, outlets []machine.Outlet, q []float64, endFlow, end float64, f Friction) (float64, error) {
-	points, err := Lateral(m, outlets, q, endFlow, 0, f)
+func InletFor(m machine.Machine, outlets []machine.Outlet, q []float64, end float64, c Conditions) (float64, error) {
+	points, err := Lateral(m, outlets, q, 0, c)
 	if err != nil {
 		return 0, err
 	}
 	if len(points) == 0 {
 		return end, nil
 	}
-	return end + points[len(points)-1].Loss*Gamma, nil
+	return end - points[len(points)-1].Pressure, nil
 }
 
 // PipeLoss is the friction head lost carrying a steady flow q over a length of pipe.

@@ -53,7 +53,7 @@ func TestLossIsAboutEightFifteenths(t *testing.T) {
 	outs := m.Outlets()
 	q := flowsFor(outs, 0.05, m.Area())
 	hw := hydraulics.HazenWilliams{C: 130}
-	points, err := hydraulics.Lateral(m, outs, q, 0, 400000, hw)
+	points, err := hydraulics.Lateral(m, outs, q, 400000, hydraulics.Conditions{Friction: hw})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,11 +83,12 @@ func TestInletForGivesTheEndPressure(t *testing.T) {
 	q := flowsFor(outs, 0.045, m.Area())
 	hw := hydraulics.HazenWilliams{C: 130}
 	end := 140000.0
-	inlet, err := hydraulics.InletFor(m, outs, q, 0.004, end, hw)
+	c := hydraulics.Conditions{Friction: hw, EndFlow: 0.004}
+	inlet, err := hydraulics.InletFor(m, outs, q, end, c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	points, _ := hydraulics.Lateral(m, outs, q, 0.004, inlet, hw)
+	points, _ := hydraulics.Lateral(m, outs, q, inlet, c)
 	if got := points[len(points)-1].Pressure; math.Abs(got-end) > 1e-6 {
 		t.Errorf("end pressure %v", got)
 	}
@@ -99,7 +100,7 @@ func TestInletForGivesTheEndPressure(t *testing.T) {
 	// in the big pipe
 	small := uniform(0.1617)
 	small.Overhang = m.Overhang
-	again, _ := hydraulics.InletFor(small, outs, q, 0.004, end, hw)
+	again, _ := hydraulics.InletFor(small, outs, q, end, c)
 	if again >= inlet {
 		t.Errorf("big pipe needs %v, smaller %v", again, inlet)
 	}
@@ -108,19 +109,22 @@ func TestInletForGivesTheEndPressure(t *testing.T) {
 func TestLateralRefuses(t *testing.T) {
 	m := uniform(0.15)
 	outs := m.Outlets()
-	hw := hydraulics.HazenWilliams{C: 130}
-	if _, err := hydraulics.Lateral(m, outs, []float64{1}, 0, 0, hw); err == nil {
+	c := hydraulics.Conditions{Friction: hydraulics.HazenWilliams{C: 130}}
+	if _, err := hydraulics.Lateral(m, outs, []float64{1}, 0, c); err == nil {
 		t.Error("a short flow list was taken")
 	}
 	q := make([]float64, len(outs))
 	q[3] = -1
-	if _, err := hydraulics.Lateral(m, outs, q, 0, 0, hw); err == nil {
+	if _, err := hydraulics.Lateral(m, outs, q, 0, c); err == nil {
 		t.Error("a negative flow was taken")
 	}
-	if _, err := hydraulics.InletFor(m, outs, q, 0, 0, hw); err == nil {
+	if _, err := hydraulics.InletFor(m, outs, q, 0, c); err == nil {
 		t.Error("InletFor took a negative flow")
 	}
-	if p, err := hydraulics.InletFor(m, nil, nil, 0, 1000, hw); err != nil || p != 1000 {
+	if p, err := hydraulics.InletFor(m, nil, nil, 1000, c); err != nil || p != 1000 {
 		t.Errorf("no outlets: %v %v", p, err)
+	}
+	if _, err := hydraulics.Lateral(m, nil, nil, 0, hydraulics.Conditions{}); err == nil {
+		t.Error("a lateral was worked out with no friction formula")
 	}
 }
