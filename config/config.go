@@ -1,0 +1,256 @@
+// Package config reads a machine file: the pivot's spans and the sprinkler package it
+// is to carry, written in JSON with a unit on every quantity.
+//
+// Every mistake is reported with the path to the key, such as spans[2].length, so a long
+// file can be put right without hunting.
+package config
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/craftbyte-dev/pivotwright/design"
+	"github.com/craftbyte-dev/pivotwright/hydraulics"
+	"github.com/craftbyte-dev/pivotwright/machine"
+	"github.com/craftbyte-dev/pivotwright/nozzle"
+	"github.com/craftbyte-dev/pivotwright/units"
+)
+
+// File is a machine file read and checked.
+type File struct {
+	Name    string
+	Units   string // "metric" or "us": how results are written
+	Machine machine.Machine
+	Spec    design.Spec
+}
+
+type rawSpan struct {
+	Count   int    `json:"count"`
+	Length  string `json:"length"`
+	Pipe    string `json:"pipe"`
+	Spacing string `json:"spacing"`
+}
+
+type rawFriction struct {
+	Formula   string  `json:"formula"`
+	C         float64 `json:"c"`
+	Roughness string  `json:"roughness"`
+}
+
+type raw struct {
+	Name        string       `json:"name"`
+	Units       string       `json:"units"`
+	Spans       []rawSpan    `json:"spans"`
+	Overhang    *rawSpan     `json:"overhang"`
+	Flow        string       `json:"flow"`
+	EndPressure string       `json:"endPressure"`
+	Regulator   string       `json:"regulator"`
+	Drop        string       `json:"drop"`
+	Friction    *rawFriction `json:"friction"`
+	Catalog     string       `json:"catalog"`
+}
+
+// DefaultSpacing is the outlet spacing of a span that does not give one: 114 inches,
+// every other outlet of the common 57 inch pattern.
+const DefaultSpacing = 114 * units.Inch
+
+// Load reads a machine file from disk.
+func Load(path string) (File, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return File{}, err
+	}
+	f, err := Parse(data)
+	if err != nil {
+		return File{}, fmt.Errorf("%s: %w", path, err)
+	}
+	return f, nil
+}
+
+// Parse reads a machine file.
+func Parse(data []byte) (File, error) {
+	var r raw
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&r); err != nil {
+		return File{}, jsonError(data, err)
+	}
+	if dec.More() {
+		return File{}, errors.New("more than one JSON value in the file")
+	}
+	f := File{Name: r.Name, Units: strings.ToLower(r.Units)}
+	switch f.Units {
+	case "":
+		f.Units = "metric"
+	case "metric", "us":
+	default:
+		return File{}, fmt.Errorf(`units: %q is neither "metric" nor "us"`, r.Units)
+	}
+	f.Machine.Name = r.Name
+	if len(r.Spans) == 0 {
+		return File{}, errors.New("spans: a machine needs at least one span")
+	}
+	for i, rs := range r.Spans {
+		path := fmt.Sprintf("spans[%d]", i)
+		s, err := span(path, rs)
+		if err != nil {
+			return File{}, err
+		}
+		n := rs.Count
+		if n == 0 {
+			n = 1
+		}
+		if n < 0 || n > 60 {
+			return File{}, fmt.Errorf("%s.count: %d is not a number of spans", path, rs.Count)
+		}
+		for k := 0; k < n; k++ {
+			f.Machine.Spans = append(f.Machine.Spans, s)
+		}
+	}
+	if r.Overhang != nil {
+		if r.Overhang.Count > 1 {
+			return File{}, errors.New("overhang.count: a machine has one overhang")
+		}
+		s, err := span("overhang", *r.Overhang)
+		if err != nil {
+			return File{}, err
+		}
+		f.Machine.Overhang = s
+	}
+	if err := f.Machine.Validate(); err != nil {
+		return File{}, err
+	}
+	if err := spec(&f, r); err != nil {
+		return File{}, err
+	}
+	return f, nil
+}
+
+func span(path string, rs rawSpan) (machine.Span, error) {
+	var s machine.Span
+	var err error
+	if s.Length, err = quantity(path+".length", rs.Length, units.Length, true); err != nil {
+		return s, err
+	}
+	if rs.Pipe == "" {
+		return s, fmt.Errorf("%s.pipe: is needed", path)
+	}
+	if s.Pipe, err = Pipe(rs.Pipe); err != nil {
+		return s, fmt.Errorf("%s.pipe: %v", path, err)
+	}
+	s.Spacing = DefaultSpacing
+	if rs.Spacing != "" {
+		if s.Spacing, err = quantity(path+".spacing", rs.Spacing, units.Length, true); err != nil {
+			return s, err
+		}
+	}
+	if s.Spacing > s.Length {
+		s.Spacing = s.Length
+	}
+	return s, nil
+}
+
+func spec(f *File, r raw) error {
+	s := &f.Spec
+	var err error
+	if s.Flow, err = quantity("flow", r.Flow, units.Flow, true); err != nil {
+		return err
+	}
+	if s.End, err = quantity("endPressure", r.EndPressure, units.Pressure, true); err != nil {
+		return err
+	}
+	if s.Regulator, err = quantity("regulator", r.Regulator, units.Pressure, false); err != nil {
+		return err
+	}
+	if s.Drop, err = quantity("drop", r.Drop, units.Length, false); err != nil {
+		return err
+	}
+	switch strings.ToLower(r.Catalog) {
+	case "", "plain":
+		s.Catalog = nozzle.Plain
+	default:
+		return fmt.Errorf("catalog: no nozzle catalog %q (plain)", r.Catalog)
+	}
+	s.Conditions.Friction, err = friction(r.Friction)
+	return err
+}
+
+func friction(r *rawFriction) (hydraulics.Friction, error) {
+	if r == nil {
+		return hydraulics.HazenWilliams{C: 130}, nil
+	}
+	switch strings.ToLower(r.Formula) {
+	case "", "hazen-williams":
+		if r.Roughness != "" {
+			return nil, errors.New("friction.roughness: Hazen-Williams takes c, not a roughness")
+		}
+		c := r.C
+		if c == 0 {
+			c = 130
+		}
+		if c < 60 || c > 160 {
+			return nil, fmt.Errorf("friction.c: %g is outside the 60 to 160 pipes have", c)
+		}
+		return hydraulics.HazenWilliams{C: c}, nil
+	case "darcy-weisbach":
+		if r.C != 0 {
+			return nil, errors.New("friction.c: Darcy-Weisbach takes a roughness, not c")
+		}
+		e := 0.00015
+		if r.Roughness != "" {
+			v, err := quantity("friction.roughness", r.Roughness, units.Length, true)
+			if err != nil {
+				return nil, err
+			}
+			e = v
+		}
+		if e < 0 || e > 0.005 {
+			return nil, fmt.Errorf("friction.roughness: %s is not a pipe roughness", r.Roughness)
+		}
+		return hydraulics.DarcyWeisbach{Roughness: e}, nil
+	}
+	return nil, fmt.Errorf("friction.formula: %q is neither hazen-williams nor darcy-weisbach", r.Formula)
+}
+
+// quantity reads one value, which must not be below zero.
+func quantity(path, text string, kind units.Kind, required bool) (float64, error) {
+	if text == "" {
+		if required {
+			return 0, fmt.Errorf("%s: is needed", path)
+		}
+		return 0, nil
+	}
+	v, err := units.Parse(text, kind)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %v", path, err)
+	}
+	if v < 0 {
+		return 0, fmt.Errorf("%s: %s is below zero", path, text)
+	}
+	return v, nil
+}
+
+// jsonError turns a decoding error into one that names a line or a key.
+func jsonError(data []byte, err error) error {
+	var syn *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	switch {
+	case errors.As(err, &syn):
+		line := 1 + bytes.Count(data[:syn.Offset], []byte("\n"))
+		return fmt.Errorf("line %d: %v", line, syn)
+	case errors.As(err, &typ):
+		return fmt.Errorf("%s: wanted a %v, found a JSON %s", typ.Field, typ.Type, typ.Value)
+	case strings.HasPrefix(err.Error(), "json: unknown field "):
+		return fmt.Errorf("unknown key %s", strings.TrimPrefix(err.Error(), "json: unknown field "))
+	case errors.Is(err, io.EOF):
+		return errors.New("the file is empty")
+	case errors.Is(err, io.ErrUnexpectedEOF):
+		return errors.New("the file ends before its JSON does")
+	}
+	return err
+}
