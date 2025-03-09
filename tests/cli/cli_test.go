@@ -1,0 +1,80 @@
+package cli_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/craftbyte-dev/pivotwright/cli"
+	"github.com/craftbyte-dev/pivotwright/version"
+)
+
+func TestOverviewAndVersion(t *testing.T) {
+	r := run()
+	if r.code != cli.Usage || !strings.Contains(r.err, "commands:") || !strings.Contains(r.err, "package") {
+		t.Errorf("%+v", r)
+	}
+	for _, v := range []string{"version", "--version"} {
+		if r := run(v); r.code != cli.OK || r.out != "pivotwright "+version.Number+"\n" {
+			t.Errorf("%s: %+v", v, r)
+		}
+	}
+	if r := run("help"); r.code != cli.OK || !strings.Contains(r.out, "info") {
+		t.Errorf("%+v", r)
+	}
+	if r := run("frobnicate"); r.code != cli.Usage || !strings.Contains(r.err, `no command "frobnicate"`) {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestHelpForACommand(t *testing.T) {
+	r := run("help", "package")
+	if r.code != cli.OK || !strings.Contains(r.out, "usage: pivotwright package") || !strings.Contains(r.out, "--json") || !strings.Contains(r.out, "--units") {
+		t.Errorf("%+v", r)
+	}
+	if r := run("help", "nothing"); r.code != cli.Usage {
+		t.Errorf("%+v", r)
+	}
+	if r := run("info", "-h"); r.code != cli.OK || !strings.HasPrefix(r.out, "usage: pivotwright info") {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestUsageMistakes(t *testing.T) {
+	path := machineFile(t, north)
+	cases := [][]string{
+		{"info"},
+		{"info", path, path},
+		{"info", "--bogus", path},
+		{"info", "--units", "imperial", path},
+	}
+	for _, args := range cases {
+		if r := run(args...); r.code != cli.Usage || !strings.Contains(r.err, "usage:") {
+			t.Errorf("%v: %+v", args, r)
+		}
+	}
+	if r := run("info", "/no/such/machine.json"); r.code != cli.Failed {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestInfo(t *testing.T) {
+	r := run("info", machineFile(t, north))
+	if r.code != cli.OK {
+		t.Fatalf("%+v", r)
+	}
+	for _, want := range []string{
+		"North quarter",
+		"7 spans and 82.0 ft of overhang, 1342.0 ft to the end of the lateral",
+		"towers at 180.0, 360.0, 540.0, 720.0, 900.0, 1080.0, 1260.0 ft",
+		"a full turn waters 129.9 ac",
+		"system flow 800.0 gpm, 6.16 gpm/ac",
+	} {
+		if !strings.Contains(r.out, want) {
+			t.Errorf("missing %q in\n%s", want, r.out)
+		}
+	}
+	m := run("info", "--units", "metric", machineFile(t, with("name", `""`)))
+	if !strings.Contains(m.out, "(unnamed machine)") || !strings.Contains(m.out, "409.0 m to the end") || !strings.Contains(m.out, "L/s per ha") {
+		t.Errorf("%+v", m)
+	}
+}

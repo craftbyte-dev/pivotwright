@@ -1,0 +1,13 @@
+{
+  "name": "North quarter",
+  "units": "us",
+  "spans": [
+    {"count": 5, "length": "180 ft", "pipe": "6 5/8", "spacing": "114 in"},
+    {"count": 2, "length": "180 ft", "pipe": "6", "spacing": "114 in"}
+  ],
+  "overhang": {"length": "82 ft", "pipe": "4 1/2", "spacing": "57 in"},
+  "flow": "800 gpm",
+  "endPressure": "25 psi",
+  "regulator": "15 psi",
+  "drop": "8 ft"
+}
