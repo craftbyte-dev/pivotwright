@@ -37,6 +37,15 @@ func (d display) pressure(v float64) string {
 func (d display) flow(v float64) string      { return d.write(v, units.Flow, "L/s", "gpm", 1) }
 func (d display) smallFlow(v float64) string { return d.write(v, units.Flow, "L/min", "gpm", 2) }
 func (d display) area(v float64) string      { return d.write(v, units.Area, "ha", "ac", 1) }
+func (d display) depth(v float64) string {
+	if d.us {
+		return units.Format(v, units.Depth, "in", 2)
+	}
+	return units.Format(v, units.Depth, "mm", 1)
+}
+
+// hours writes a duration as hours to one decimal.
+func hours(seconds float64) string { return number(seconds/3600, 1) + " h" }
 
 // number writes a plain number to the given decimals, never as -0.
 func number(v float64, decimals int) string {

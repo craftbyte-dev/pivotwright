@@ -27,6 +27,8 @@ type File struct {
 	Units   string // "metric" or "us": how results are written
 	Machine machine.Machine
 	Spec    design.Spec
+	// Speed is the last tower's full speed, m/s; 0 when the file does not give it.
+	Speed float64
 }
 
 type rawSpan struct {
@@ -53,6 +55,7 @@ type raw struct {
 	Drop        string       `json:"drop"`
 	Friction    *rawFriction `json:"friction"`
 	Catalog     string       `json:"catalog"`
+	Speed       string       `json:"speed"`
 }
 
 // DefaultSpacing is the outlet spacing of a span that does not give one: 114 inches,
@@ -127,6 +130,13 @@ func Parse(data []byte) (File, error) {
 	}
 	if err := spec(&f, r); err != nil {
 		return File{}, err
+	}
+	var err error
+	if f.Speed, err = quantity("speed", r.Speed, units.Speed, false); err != nil {
+		return File{}, err
+	}
+	if f.Speed > 10.0/60 {
+		return File{}, fmt.Errorf("speed: %s is faster than any pivot tower drives; is it the speed of the last tower?", r.Speed)
 	}
 	return f, nil
 }

@@ -9,5 +9,6 @@
   "flow": "800 gpm",
   "endPressure": "25 psi",
   "regulator": "15 psi",
-  "drop": "8 ft"
+  "drop": "8 ft",
+  "speed": "9 ft/min"
 }
