@@ -29,6 +29,9 @@ type File struct {
 	Spec    design.Spec
 	// Speed is the last tower's full speed, m/s; 0 when the file does not give it.
 	Speed float64
+	// Ground is the land under the machine. On a slope the package is designed with
+	// the lateral pointing uphill, the hardest place to hold the end pressure.
+	Ground Ground
 }
 
 type rawSpan struct {
@@ -56,6 +59,7 @@ type raw struct {
 	Friction    *rawFriction `json:"friction"`
 	Catalog     string       `json:"catalog"`
 	Speed       string       `json:"speed"`
+	Ground      *rawGround   `json:"ground"`
 }
 
 // DefaultSpacing is the outlet spacing of a span that does not give one: 114 inches,
@@ -132,6 +136,10 @@ func Parse(data []byte) (File, error) {
 		return File{}, err
 	}
 	var err error
+	if f.Ground, err = ground(r.Ground); err != nil {
+		return File{}, err
+	}
+	f.Spec.Conditions.Elevation = f.Ground.At(f.Ground.Toward)
 	if f.Speed, err = quantity("speed", r.Speed, units.Speed, false); err != nil {
 		return File{}, err
 	}

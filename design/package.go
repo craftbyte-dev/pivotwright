@@ -170,3 +170,14 @@ func (p Package) Run(m machine.Machine, inlet float64, c hydraulics.Conditions) 
 	}
 	return run, nil
 }
+
+// Points is the state of the pipe at each outlet as the package runs.
+func (p Package) Points(m machine.Machine) ([]hydraulics.Point, error) {
+	outs := make([]machine.Outlet, len(p.Sprinklers))
+	q := make([]float64, len(p.Sprinklers))
+	for i, sp := range p.Sprinklers {
+		outs[i] = sp.Outlet
+		q[i] = sp.Flow
+	}
+	return hydraulics.Lateral(m, outs, q, p.Inlet, p.Spec.Conditions)
+}
