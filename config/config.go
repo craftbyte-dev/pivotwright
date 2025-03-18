@@ -32,6 +32,8 @@ type File struct {
 	// Ground is the land under the machine. On a slope the package is designed with
 	// the lateral pointing uphill, the hardest place to hold the end pressure.
 	Ground Ground
+	// Landing is the sprinkler kind and the soil the water lands on.
+	Landing Landing
 }
 
 type rawSpan struct {
@@ -48,18 +50,20 @@ type rawFriction struct {
 }
 
 type raw struct {
-	Name        string       `json:"name"`
-	Units       string       `json:"units"`
-	Spans       []rawSpan    `json:"spans"`
-	Overhang    *rawSpan     `json:"overhang"`
-	Flow        string       `json:"flow"`
-	EndPressure string       `json:"endPressure"`
-	Regulator   string       `json:"regulator"`
-	Drop        string       `json:"drop"`
-	Friction    *rawFriction `json:"friction"`
-	Catalog     string       `json:"catalog"`
-	Speed       string       `json:"speed"`
-	Ground      *rawGround   `json:"ground"`
+	Name        string        `json:"name"`
+	Units       string        `json:"units"`
+	Spans       []rawSpan     `json:"spans"`
+	Overhang    *rawSpan      `json:"overhang"`
+	Flow        string        `json:"flow"`
+	EndPressure string        `json:"endPressure"`
+	Regulator   string        `json:"regulator"`
+	Drop        string        `json:"drop"`
+	Friction    *rawFriction  `json:"friction"`
+	Catalog     string        `json:"catalog"`
+	Speed       string        `json:"speed"`
+	Ground      *rawGround    `json:"ground"`
+	Sprinkler   *rawSprinkler `json:"sprinkler"`
+	Soil        *rawSoil      `json:"soil"`
 }
 
 // DefaultSpacing is the outlet spacing of a span that does not give one: 114 inches,
@@ -140,6 +144,9 @@ func Parse(data []byte) (File, error) {
 		return File{}, err
 	}
 	f.Spec.Conditions.Elevation = f.Ground.At(f.Ground.Toward)
+	if f.Landing, err = landing(r.Sprinkler, r.Soil); err != nil {
+		return File{}, err
+	}
 	if f.Speed, err = quantity("speed", r.Speed, units.Speed, false); err != nil {
 		return File{}, err
 	}

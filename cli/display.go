@@ -44,6 +44,13 @@ func (d display) depth(v float64) string {
 	return units.Format(v, units.Depth, "mm", 1)
 }
 
+func (d display) rate(v float64) string {
+	if d.us {
+		return units.Format(v, units.Rate, "in/h", 2)
+	}
+	return units.Format(v, units.Rate, "mm/h", 0)
+}
+
 // hours writes a duration as hours to one decimal.
 func hours(seconds float64) string { return number(seconds/3600, 1) + " h" }
 
