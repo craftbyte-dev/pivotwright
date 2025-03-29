@@ -14,15 +14,13 @@ package losses
 import (
 	"fmt"
 	"math"
-)
 
-// Saturation is the saturation vapour pressure over water at a temperature in Celsius,
-// kPa, as FAO 56 gives it.
-func Saturation(t float64) float64 { return 0.6108 * math.Exp(17.27*t/(t+237.3)) }
+	"github.com/craftbyte-dev/pivotwright/et"
+)
 
 // Deficit is the vapour pressure deficit, kPa, at a temperature and a relative humidity
 // in percent.
-func Deficit(t, rh float64) float64 { return Saturation(t) * (1 - rh/100) }
+func Deficit(t, rh float64) float64 { return et.Saturation(t) * (1 - rh/100) }
 
 // Weather is the air a pass is made in.
 type Weather struct {

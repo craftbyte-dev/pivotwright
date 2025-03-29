@@ -4,17 +4,12 @@ import (
 	"math"
 	"testing"
 
+	"github.com/craftbyte-dev/pivotwright/et"
 	"github.com/craftbyte-dev/pivotwright/losses"
 )
 
-func TestVapourPressure(t *testing.T) {
-	// FAO 56 table 2.3: 2.338 kPa at 20 C, 4.243 kPa at 30 C
-	if v := losses.Saturation(20); math.Abs(v-2.338) > 0.001 {
-		t.Errorf("at 20 C %v", v)
-	}
-	if v := losses.Saturation(30); math.Abs(v-4.243) > 0.001 {
-		t.Errorf("at 30 C %v", v)
-	}
+func TestDeficit(t *testing.T) {
+	// FAO 56 table 2.3: 4.243 kPa at 30 C
 	if v := losses.Deficit(30, 40); math.Abs(v-4.243*0.6) > 0.001 {
 		t.Errorf("deficit %v", v)
 	}
@@ -23,7 +18,7 @@ func TestVapourPressure(t *testing.T) {
 func TestTrimmerWorkedByHand(t *testing.T) {
 	// a 4.8 mm nozzle at 103 kPa, 10 km/h, deficit 2 kPa:
 	// 0.640 + 0.3405 + 0.0780 + 0.7017 = 1.760, to the 4.2 is 10.7 percent
-	rh := 100 * (1 - 2/losses.Saturation(25))
+	rh := 100 * (1 - 2/et.Saturation(25))
 	w := losses.Weather{Temperature: 25, Humidity: rh, Wind: 10 / 3.6}
 	if e := losses.Trimmer(0.0048, 103000, w); math.Abs(e-0.107) > 0.002 {
 		t.Errorf("loss %v", e)
