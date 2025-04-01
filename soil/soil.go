@@ -20,30 +20,35 @@ import (
 	"strings"
 )
 
-// Soil is a soil's Green-Ampt parameters.
+// Soil is a soil's Green-Ampt parameters and the water it holds for a crop.
 type Soil struct {
 	Name     string
 	Ks       float64 // saturated hydraulic conductivity, m/s
 	Psi      float64 // wetting front suction head, m
 	Porosity float64 // effective porosity, a fraction
+	// Available is the water held between field capacity and wilting point, metres of
+	// water a metre of soil.
+	Available float64
 }
 
 func cmh(v float64) float64 { return v / 100 / 3600 }
 
-// Textures are the parameters of Rawls, Brakensiek and Miller (1983) for each texture
-// class. A sealed or crusted surface takes water more slowly than these.
+// Textures are the Green-Ampt parameters of Rawls, Brakensiek and Miller (1983) for each
+// texture class, and the available water at the middle of the ranges of FAO 56 table 19
+// (estimated for the three sandy and clay loams that table leaves out). A sealed or
+// crusted surface takes water more slowly than these.
 var Textures = map[string]Soil{
-	"sand":            {"sand", cmh(11.78), 0.0495, 0.417},
-	"loamy sand":      {"loamy sand", cmh(2.99), 0.0613, 0.401},
-	"sandy loam":      {"sandy loam", cmh(1.09), 0.1101, 0.412},
-	"loam":            {"loam", cmh(0.34), 0.0889, 0.434},
-	"silt loam":       {"silt loam", cmh(0.65), 0.1668, 0.486},
-	"sandy clay loam": {"sandy clay loam", cmh(0.15), 0.2185, 0.330},
-	"clay loam":       {"clay loam", cmh(0.10), 0.2088, 0.309},
-	"silty clay loam": {"silty clay loam", cmh(0.10), 0.2730, 0.432},
-	"sandy clay":      {"sandy clay", cmh(0.06), 0.2390, 0.321},
-	"silty clay":      {"silty clay", cmh(0.05), 0.2922, 0.423},
-	"clay":            {"clay", cmh(0.03), 0.3163, 0.385},
+	"sand":            {"sand", cmh(11.78), 0.0495, 0.417, 0.075},
+	"loamy sand":      {"loamy sand", cmh(2.99), 0.0613, 0.401, 0.085},
+	"sandy loam":      {"sandy loam", cmh(1.09), 0.1101, 0.412, 0.12},
+	"loam":            {"loam", cmh(0.34), 0.0889, 0.434, 0.13},
+	"silt loam":       {"silt loam", cmh(0.65), 0.1668, 0.486, 0.14},
+	"sandy clay loam": {"sandy clay loam", cmh(0.15), 0.2185, 0.330, 0.11},
+	"clay loam":       {"clay loam", cmh(0.10), 0.2088, 0.309, 0.12},
+	"silty clay loam": {"silty clay loam", cmh(0.10), 0.2730, 0.432, 0.13},
+	"sandy clay":      {"sandy clay", cmh(0.06), 0.2390, 0.321, 0.10},
+	"silty clay":      {"silty clay", cmh(0.05), 0.2922, 0.423, 0.13},
+	"clay":            {"clay", cmh(0.03), 0.3163, 0.385, 0.14},
 }
 
 // TextureNames lists the classes from the fastest draining.
