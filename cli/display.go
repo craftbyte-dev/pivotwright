@@ -51,6 +51,14 @@ func (d display) rate(v float64) string {
 	return units.Format(v, units.Rate, "mm/h", 0)
 }
 
+// temperature writes degrees Celsius, or Fahrenheit in US units.
+func (d display) temperature(c float64) string {
+	if d.us {
+		return number(c*9/5+32, 0) + " F"
+	}
+	return number(c, 1) + " C"
+}
+
 // hours writes a duration as hours to one decimal.
 func hours(seconds float64) string { return number(seconds/3600, 1) + " h" }
 
