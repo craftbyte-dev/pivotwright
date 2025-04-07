@@ -34,6 +34,8 @@ type File struct {
 	Ground Ground
 	// Landing is the sprinkler kind and the soil the water lands on.
 	Landing Landing
+	// Season is the crop and how the machine is run through its season.
+	Season Season
 }
 
 type rawSpan struct {
@@ -64,6 +66,7 @@ type raw struct {
 	Ground      *rawGround    `json:"ground"`
 	Sprinkler   *rawSprinkler `json:"sprinkler"`
 	Soil        *rawSoil      `json:"soil"`
+	Season      *rawSeason    `json:"season"`
 }
 
 // DefaultSpacing is the outlet spacing of a span that does not give one: 114 inches,
@@ -145,6 +148,9 @@ func Parse(data []byte) (File, error) {
 	}
 	f.Spec.Conditions.Elevation = f.Ground.At(f.Ground.Toward)
 	if f.Landing, err = landing(r.Sprinkler, r.Soil); err != nil {
+		return File{}, err
+	}
+	if f.Season, err = season(r.Season); err != nil {
 		return File{}, err
 	}
 	if f.Speed, err = quantity("speed", r.Speed, units.Speed, false); err != nil {

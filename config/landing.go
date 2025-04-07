@@ -25,10 +25,11 @@ type rawSprinkler struct {
 }
 
 type rawSoil struct {
-	Texture string   `json:"texture"`
-	Ks      string   `json:"ks"`
-	Wetness *float64 `json:"wetness"`
-	Storage string   `json:"storage"`
+	Texture   string   `json:"texture"`
+	Ks        string   `json:"ks"`
+	Available string   `json:"available"`
+	Wetness   *float64 `json:"wetness"`
+	Storage   string   `json:"storage"`
 }
 
 // DefaultWetness is the soil moisture a pass is worked out from when the file gives
@@ -75,6 +76,13 @@ func landing(rs *rawSprinkler, rsoil *rawSoil) (Landing, error) {
 			return l, errors.New("soil.ks: must be above zero")
 		}
 		s.Ks = ks
+	}
+	if rsoil.Available != "" {
+		v, err := waterHeld(rsoil.Available)
+		if err != nil {
+			return l, fmt.Errorf("soil.available: %v", err)
+		}
+		s.Available = v
 	}
 	l.Soil, l.HasSoil = s, true
 	if rsoil.Wetness != nil {
