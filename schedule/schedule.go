@@ -90,8 +90,8 @@ func (r Result) WorstSector() (int, Sector) {
 	return best, r.Sectors[best]
 }
 
-// Simulate runs the season. Day 0 is planting.
-func Simulate(f balance.Field, p Pivot, days []balance.Day) (Result, error) {
+// Simulate runs the season from `first` days after planting, one entry of days a day.
+func Simulate(f balance.Field, p Pivot, first int, days []balance.Day) (Result, error) {
 	if err := f.Validate(); err != nil {
 		return Result{}, err
 	}
@@ -107,6 +107,7 @@ func Simulate(f balance.Field, p Pivot, days []balance.Day) (Result, error) {
 	cross := p.Turn / float64(n) / 3600 // hours to cross a sector
 	net := p.Net()
 	at := int(math.Floor(p.Start * float64(n)))
+	into := 0.0 // hours already spent crossing sector at
 	for d, in := range days {
 		if in.ET0 < 0 || in.Rain < 0 || math.IsNaN(in.ET0+in.Rain) {
 			return Result{}, fmt.Errorf("day %d: ET0 %v and rain %v", d, in.ET0, in.Rain)
@@ -114,24 +115,31 @@ func Simulate(f balance.Field, p Pivot, days []balance.Day) (Result, error) {
 		irr := make([]float64, n)
 		left := p.Hours
 		watered := 0
-		for left >= cross-1e-9 && watered < n {
-			if states[at].Depletion < net {
+		for left > 1e-9 && watered < n {
+			// a sector is only started when it has room for the pass; once started the
+			// machine carries on through it, into the next day if need be
+			if into == 0 && states[at].Depletion < net {
 				break
 			}
-			irr[at] += net
-			res.Sectors[at].Passes++
-			watered++
-			left -= cross
-			at = (at + 1) % n
+			use := math.Min(left, cross-into)
+			into += use
+			left -= use
+			if into >= cross-1e-9 {
+				irr[at] += net
+				res.Sectors[at].Passes++
+				watered++
+				into = 0
+				at = (at + 1) % n
+			}
 		}
 		ran := p.Hours - left
 		res.Hours += ran
-		res.Turns += float64(watered) / float64(n)
+		res.Turns += ran / cross / float64(n)
 		res.Gross += float64(watered) / float64(n) * p.Depth
-		day := Daily{Day: d, ET0: in.ET0, Rain: in.Rain, Ran: ran, Sectors: watered}
+		day := Daily{Day: first + d, ET0: in.ET0, Rain: in.Rain, Ran: ran, Sectors: watered}
 		sum := 0.0
 		for k := range states {
-			states[k] = f.Step(states[k], d, balance.Day{ET0: in.ET0, Rain: in.Rain, Irrigation: irr[k]})
+			states[k] = f.Step(states[k], first+d, balance.Day{ET0: in.ET0, Rain: in.Rain, Irrigation: irr[k]})
 			s := states[k]
 			res.Sectors[k].Drained += s.Drained
 			res.Sectors[k].ETc += s.ETc

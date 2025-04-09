@@ -1,0 +1,113 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"text/tabwriter"
+
+	"github.com/craftbyte-dev/pivotwright/balance"
+	"github.com/craftbyte-dev/pivotwright/et"
+	"github.com/craftbyte-dev/pivotwright/schedule"
+)
+
+func init() {
+	register("schedule", command{
+		summary: "run the machine through a weather file and see if it keeps up",
+		usage:   "pivotwright schedule [--daily] [--units metric|us] <machine.json> <weather.csv>",
+		run:     runSchedule,
+	})
+}
+
+func runSchedule(e env, args []string) error {
+	fs := flags("schedule")
+	override := unitsFlag(fs)
+	daily := fs.Bool("daily", false, "a line for every day rather than every week")
+	files, err := manyFiles(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(files) != 2 {
+		return usagef("give a machine file and a weather file, not %d files", len(files))
+	}
+	f, d, err := load(files[0], *override)
+	if err != nil {
+		return err
+	}
+	if !f.Season.Given {
+		return errors.New(`the machine file gives no "season" to run`)
+	}
+	if !f.Landing.HasSoil {
+		return errors.New(`the machine file gives no "soil" to hold the water`)
+	}
+	app, _, err := applicationOf(f)
+	if err != nil {
+		return err
+	}
+	timer, err := app.TimerFor(f.Season.Depth)
+	if err != nil {
+		return fmt.Errorf("season.depth: %v", err)
+	}
+	recs, err := readWeather(files[1])
+	if err != nil {
+		return err
+	}
+	first := int(math.Round(recs[0].Date.Sub(f.Season.Planted).Hours() / 24))
+	if first < 0 {
+		return fmt.Errorf("the weather starts on %s, before the crop was planted on %s", recs[0].Date.Format("2006-01-02"), f.Season.Planted.Format("2006-01-02"))
+	}
+	days := make([]balance.Day, len(recs))
+	for i, r := range recs {
+		res, err := et.PenmanMonteith(f.Season.Site, r.Day)
+		if err != nil {
+			return fmt.Errorf("%s: %v", r.Date.Format("2006-01-02"), err)
+		}
+		days[i] = balance.Day{ET0: res.ET0 / 1000}
+		if !math.IsNaN(r.Rain) {
+			days[i].Rain = r.Rain
+		}
+	}
+	field := balance.Field{Crop: f.Season.Crop, Available: f.Landing.Soil.Available}
+	pivot := schedule.Pivot{
+		Turn: app.Turn(timer), Depth: f.Season.Depth, Efficiency: f.Season.Efficiency,
+		Hours: f.Season.Hours, Sectors: f.Season.Sectors,
+	}
+	res, err := schedule.Simulate(field, pivot, first, days)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(e.stdout, "%s planted %s on %s; %s a pass at %s%% timer, a turn in %s, up to %s h a day\n\n",
+		f.Season.Crop.Name, f.Season.Planted.Format("2 January"), f.Landing.Soil.Name, d.depth(pivot.Depth), number(timer, 0), hours(pivot.Turn), number(pivot.Hours, 0))
+	w := tabwriter.NewWriter(e.stdout, 2, 4, 2, ' ', tabwriter.AlignRight)
+	fmt.Fprintln(w, "date\tstage\tET0\train\tran\tdepletion\tworst\treadily available\tshort\t")
+	step := 7
+	if *daily {
+		step = 1
+	}
+	for i := 0; i < len(res.Days); i += step {
+		end := min(i+step, len(res.Days))
+		var et0, rain, ran float64
+		short := 0
+		last := res.Days[end-1]
+		for _, day := range res.Days[i:end] {
+			et0 += day.ET0
+			rain += day.Rain
+			ran += day.Ran
+			short = max(short, day.Stressed)
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t\n", recs[i].Date.Format("2006-01-02"), f.Season.Crop.Stage(last.Day), d.depth(et0), d.depth(rain), hours(ran*3600), d.depth(last.Mean), d.depth(last.Worst), d.depth(last.RAW), count(short, "sector"))
+	}
+	if err := w.Flush(); err != nil {
+		return err
+	}
+	fmt.Fprintf(e.stdout, "\n%s turns in %s, %s gross over the field\n", number(res.Turns, 1), hours(res.Hours*3600), d.depth(res.Gross))
+	if res.Stressed > 0 {
+		k, worst := res.WorstSector()
+		from := float64(k) / float64(pivot.Sectors) * 360
+		fmt.Fprintf(e.stdout, "the crop went short on %s; the worst sector, %s to %s degrees round from the start, on %s\n",
+			count(res.Stressed, "sector day"), number(from, 0), number(from+360/float64(pivot.Sectors), 0), count(worst.Stressed, "day"))
+		return errFindings
+	}
+	fmt.Fprintln(e.stdout, "the crop never went short of water")
+	return nil
+}

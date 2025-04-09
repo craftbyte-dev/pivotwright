@@ -1,7 +1,6 @@
 package schedule_test
 
 import (
-	"math"
 	"strings"
 	"testing"
 
@@ -31,7 +30,7 @@ func pivot() schedule.Pivot {
 func TestEnoughCapacityKeepsUp(t *testing.T) {
 	// 25 mm in 63 hours is about 9.5 mm a day gross, 8.1 net, against a peak use of
 	// 1.2 x 6 = 7.2 mm
-	res, err := schedule.Simulate(field(), pivot(), season(0.006))
+	res, err := schedule.Simulate(field(), pivot(), 0, season(0.006))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +45,9 @@ func TestEnoughCapacityKeepsUp(t *testing.T) {
 	if res.Days[5].Ran > 0 && res.Days[6].Ran > 0 && res.Days[7].Ran > 0 && res.Days[8].Ran > 0 {
 		t.Error("the pivot never waited for a small crop")
 	}
-	if math.Abs(res.Gross-res.Turns*0.025) > 1e-12 {
+	// a turn's water lands as each sector is finished, so the gross trails the turns
+	// by at most the sector in hand
+	if d := res.Turns*0.025 - res.Gross; d < -1e-12 || d > 0.025/36+1e-12 {
 		t.Errorf("gross %v for %v turns", res.Gross, res.Turns)
 	}
 }
@@ -54,7 +55,7 @@ func TestEnoughCapacityKeepsUp(t *testing.T) {
 func TestTooLittleCapacityFallsBehind(t *testing.T) {
 	p := pivot()
 	p.Hours = 12 // half the day off for the electricity tariff
-	res, err := schedule.Simulate(field(), p, season(0.007))
+	res, err := schedule.Simulate(field(), p, 0, season(0.007))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestTooLittleCapacityFallsBehind(t *testing.T) {
 			t.Fatalf("stressed on day %d", d.Day)
 		}
 	}
-	full, _ := schedule.Simulate(field(), pivot(), season(0.007))
+	full, _ := schedule.Simulate(field(), pivot(), 0, season(0.007))
 	if full.Stressed >= res.Stressed {
 		t.Errorf("full hours %d against half %d", full.Stressed, res.Stressed)
 	}
@@ -82,8 +83,8 @@ func TestSectorsAndRain(t *testing.T) {
 	for i := 60; i < 150; i += 7 {
 		days[i].Rain = 0.03
 	}
-	dry, _ := schedule.Simulate(field(), pivot(), season(0.006))
-	wet, _ := schedule.Simulate(field(), pivot(), days)
+	dry, _ := schedule.Simulate(field(), pivot(), 0, season(0.006))
+	wet, _ := schedule.Simulate(field(), pivot(), 0, days)
 	if wet.Gross >= dry.Gross {
 		t.Errorf("rain saved no water: %v against %v", wet.Gross, dry.Gross)
 	}
@@ -91,13 +92,53 @@ func TestSectorsAndRain(t *testing.T) {
 	for _, s := range dry.Sectors {
 		passes += s.Passes
 	}
-	if math.Abs(float64(passes)/36-dry.Turns) > 1e-9 {
+	if d := dry.Turns - float64(passes)/36; d < -1e-9 || d > 1.0/36 {
 		t.Errorf("%d passes for %v turns", passes, dry.Turns)
 	}
 	for _, d := range dry.Days {
 		if d.Worst < d.Mean-1e-12 || d.Ran > 24 {
 			t.Fatalf("%+v", d)
 		}
+	}
+}
+
+// A machine allowed less time a day than a sector takes still gets round, a piece a day.
+func TestShortDaysCarryOver(t *testing.T) {
+	p := pivot()
+	p.Hours = 1 // a sector takes 63 / 36 = 1.75 h
+	res, err := schedule.Simulate(field(), p, 60, season(0.007)[:40])
+	if err != nil {
+		t.Fatal(err)
+	}
+	partial := 0
+	for _, d := range res.Days {
+		if d.Ran > 1+1e-12 {
+			t.Fatalf("day %d ran %v h", d.Day, d.Ran)
+		}
+		if d.Ran > 0 && d.Sectors == 0 {
+			partial++
+		}
+	}
+	if res.Gross == 0 || partial == 0 {
+		t.Errorf("gross %v, %d days part way through a sector", res.Gross, partial)
+	}
+	if res.Stressed == 0 {
+		t.Error("an hour a day kept up in mid season")
+	}
+}
+
+func TestStartingMidSeason(t *testing.T) {
+	res, err := schedule.Simulate(field(), pivot(), 80, season(0.006)[:20])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Days[0].Day != 80 || res.Days[19].Day != 99 {
+		t.Errorf("days %d to %d", res.Days[0].Day, res.Days[19].Day)
+	}
+	// mid season roots are full depth from the first day
+	// silt loam's 0.168 m over full roots at p 0.462 is 0.078 m
+	if res.Days[0].RAW < 0.07 {
+		t.Errorf("RAW %v", res.Days[0].RAW)
 	}
 }
 
@@ -113,18 +154,18 @@ func TestSimulateRefuses(t *testing.T) {
 	for want, change := range cases {
 		p := pivot()
 		change(&p)
-		if _, err := schedule.Simulate(field(), p, season(0.005)); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := schedule.Simulate(field(), p, 0, season(0.005)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", want, err)
 		}
 	}
 	f := field()
 	f.Available = 0
-	if _, err := schedule.Simulate(f, pivot(), season(0.005)); err == nil {
+	if _, err := schedule.Simulate(f, pivot(), 0, season(0.005)); err == nil {
 		t.Error("a bad field")
 	}
 	days := season(0.005)
 	days[3].ET0 = -1
-	if _, err := schedule.Simulate(field(), pivot(), days); err == nil {
+	if _, err := schedule.Simulate(field(), pivot(), 0, days); err == nil {
 		t.Error("negative ET0")
 	}
 }
