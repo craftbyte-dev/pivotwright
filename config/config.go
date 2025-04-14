@@ -36,6 +36,8 @@ type File struct {
 	Landing Landing
 	// Season is the crop and how the machine is run through its season.
 	Season Season
+	// Supply is the pump and main line.
+	Supply Supply
 }
 
 type rawSpan struct {
@@ -67,6 +69,7 @@ type raw struct {
 	Sprinkler   *rawSprinkler `json:"sprinkler"`
 	Soil        *rawSoil      `json:"soil"`
 	Season      *rawSeason    `json:"season"`
+	Supply      *rawSupply    `json:"supply"`
 }
 
 // DefaultSpacing is the outlet spacing of a span that does not give one: 114 inches,
@@ -151,6 +154,9 @@ func Parse(data []byte) (File, error) {
 		return File{}, err
 	}
 	if f.Season, err = season(r.Season); err != nil {
+		return File{}, err
+	}
+	if f.Supply, err = supply(r.Supply); err != nil {
 		return File{}, err
 	}
 	if f.Speed, err = quantity("speed", r.Speed, units.Speed, false); err != nil {

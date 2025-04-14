@@ -69,6 +69,21 @@ func TestOperatingPoint(t *testing.T) {
 	}
 }
 
+func TestRegulatedTakesTheDesignFlow(t *testing.T) {
+	c := pump.Curve{Shutoff: 100, Flow: 0.05, Head: 85, Efficiency: 0.78}
+	s := system(true)
+	p, _ := pump.Operating(c, s)
+	if p.Flow != 0.05 || p.Head != 85 || p.Efficiency != 0.78 {
+		t.Errorf("%+v", p)
+	}
+	// short of the head, the regulators open and the flow falls
+	weak := pump.Curve{Shutoff: 80, Flow: 0.05, Head: 70, Efficiency: 0.75}
+	q, _ := pump.Operating(weak, s)
+	if q.Flow >= 0.05 {
+		t.Errorf("%+v", q)
+	}
+}
+
 func TestOperatingRefuses(t *testing.T) {
 	s := system(false)
 	if _, err := pump.Operating(pump.Curve{Shutoff: 40, Flow: 0.05, Head: 35, Efficiency: 0.7}, s); err == nil || !strings.Contains(err.Error(), "cannot lift the water") {
@@ -87,7 +102,7 @@ func TestOperatingRefuses(t *testing.T) {
 	}
 	// with nothing to push against, the pump runs out to the end of its curve, where it
 	// does no useful work
-	free := pump.System{Main: pump.Main{}, Flow: 0.05, Holds: true}
+	free := pump.System{Main: pump.Main{}, Flow: 0.05}
 	p, err := pump.Operating(pump.Curve{Shutoff: 100, Flow: 0.05, Head: 85, Efficiency: 0.7}, free)
 	if err != nil || math.Abs(p.Head) > 1e-6 || p.Efficiency != 0 || p.Power != 0 {
 		t.Errorf("%+v %v", p, err)

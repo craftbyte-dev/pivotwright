@@ -104,11 +104,20 @@ type Point struct {
 	Power      float64 // at the pump shaft, W
 }
 
-// Operating finds where the pump's curve crosses the system's.
+// Operating finds where the pump runs. A package that holds its flow takes the design
+// flow at whatever head the pump gives there, burning what is over in its regulators;
+// short of the head it needs, the regulators open and the package behaves as an open
+// one, so the pump runs where its curve crosses the system's.
 func Operating(c Curve, s System) (Point, error) {
 	if err := c.Validate(); err != nil {
 		return Point{}, err
 	}
+	if s.Holds && c.HeadAt(s.Flow) >= s.TDH() {
+		p := Point{Flow: s.Flow, Head: c.HeadAt(s.Flow), Efficiency: c.EfficiencyAt(s.Flow)}
+		p.Power = Power(p.Flow, p.Head, p.Efficiency)
+		return p, nil
+	}
+	s.Holds = false
 	f := func(q float64) float64 { return c.HeadAt(q) - s.Head(q) }
 	if f(0) <= 0 {
 		return Point{}, fmt.Errorf("the pump's %.1f m at shutoff cannot lift the water %.1f m", c.Shutoff, s.Static())
