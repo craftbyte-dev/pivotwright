@@ -38,6 +38,10 @@ type File struct {
 	Season Season
 	// Supply is the pump and main line.
 	Supply Supply
+	// Field is the ground the machine stands in, and EndGun the gun at its end. The
+	// package is designed with the gun running.
+	Field  Field
+	EndGun EndGun
 }
 
 type rawSpan struct {
@@ -70,6 +74,8 @@ type raw struct {
 	Soil        *rawSoil      `json:"soil"`
 	Season      *rawSeason    `json:"season"`
 	Supply      *rawSupply    `json:"supply"`
+	Field       *rawField     `json:"field"`
+	EndGun      *rawEndGun    `json:"endGun"`
 }
 
 // DefaultSpacing is the outlet spacing of a span that does not give one: 114 inches,
@@ -158,6 +164,15 @@ func Parse(data []byte) (File, error) {
 	}
 	if f.Supply, err = supply(r.Supply); err != nil {
 		return File{}, err
+	}
+	if f.Field, err = field(r.Field); err != nil {
+		return File{}, err
+	}
+	if f.EndGun, err = endGun(r.EndGun, f.Spec.End); err != nil {
+		return File{}, err
+	}
+	if f.EndGun.Given {
+		f.Spec.Conditions.EndFlow = f.EndGun.Gun.Flow()
 	}
 	if f.Speed, err = quantity("speed", r.Speed, units.Speed, false); err != nil {
 		return File{}, err

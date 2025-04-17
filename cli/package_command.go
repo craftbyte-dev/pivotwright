@@ -83,6 +83,10 @@ func runPackage(e env, args []string) error {
 		return err
 	}
 	fmt.Fprintf(e.stdout, "\npivot pressure %s for %s at the last outlet; the nozzles pass %s\n", d.pressure(p.Inlet), d.pressure(f.Spec.End), d.flow(p.Flow))
+	if f.EndGun.Given {
+		g := f.EndGun.Gun
+		fmt.Fprintf(e.stdout, "with the end gun running: %s more at %s, %s in all\n", d.flow(g.Flow()), d.pressure(g.Pressure), d.flow(p.Flow+g.Flow()))
+	}
 	if plugged > 0 {
 		fmt.Fprintf(e.stdout, "%s near the pivot plugged; each passes its share to the next\n", count(plugged, "outlet"))
 	}
