@@ -1,6 +1,8 @@
 package cli_test
 
 import (
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -119,6 +121,22 @@ func TestRunoffMistakes(t *testing.T) {
 		t.Errorf("a fast soil: %+v", r)
 	}
 	if r := run("runoff", "--depth", "1 in", machineFile(t, strings.Replace(onSoil(`{"texture": "loam"}`, ""), "800 gpm", "90000 gpm", 1))); r.code != cli.Failed {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestRunoffChart(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "pass.svg")
+	path := machineFile(t, onSoil(`{"texture": "silt loam"}`, `{"type": "spray"}`))
+	r := run("runoff", "--depth", "1 in", "--allow", "100", "--svg", out, path)
+	if r.code != cli.OK || !strings.Contains(r.err, "wrote "+out) {
+		t.Fatalf("%+v", r)
+	}
+	data, _ := os.ReadFile(out)
+	if !strings.Contains(string(data), "North quarter: a pass at the last outlet") || !strings.Contains(string(data), "in/h") || strings.Count(string(data), "<polyline") != 2 {
+		t.Errorf("%s", data)
+	}
+	if r := run("runoff", "--depth", "1 in", "--svg", filepath.Join(t.TempDir(), "x", "y.svg"), path); r.code != cli.Failed {
 		t.Errorf("%+v", r)
 	}
 }

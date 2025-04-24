@@ -3,10 +3,13 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"math"
 	"text/tabwriter"
 
+	"github.com/craftbyte-dev/pivotwright/config"
 	"github.com/craftbyte-dev/pivotwright/design"
 	"github.com/craftbyte-dev/pivotwright/pattern"
+	"github.com/craftbyte-dev/pivotwright/svg"
 	"github.com/craftbyte-dev/pivotwright/units"
 )
 
@@ -23,6 +26,7 @@ func runRunoff(e env, args []string) error {
 	override := unitsFlag(fs)
 	want := fs.String("depth", "", "the gross depth a turn puts on, such as 1 in or 25 mm")
 	allow := fs.Float64("allow", 2, "percent of a pass that may run off before it is a finding")
+	chart := fs.String("svg", "", "also draw the pass at the last outlet against the soil, to this file")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -82,6 +86,13 @@ func runRunoff(e env, args []string) error {
 	if err := w.Flush(); err != nil {
 		return err
 	}
+	if *chart != "" {
+		end := places[len(places)-1]
+		pass, _ := pattern.PassAt(l.Device.Shape, capacity, end, l.Device.Throw, depth)
+		if err := runoffChart(e, d, *chart, f.Name, pass, l, deficit); err != nil {
+			return err
+		}
+	}
 	if worst*100 > *allow {
 		fmt.Fprintf(e.stdout, "\nup to %s%% runs off, more than the %s%% allowed: a wider throw, more storage or a lighter turn would help\n", number(worst*100, 1), number(*allow, 1))
 		return errFindings
@@ -90,3 +101,30 @@ func runRunoff(e env, args []string) error {
 }
 
 func minutes(seconds float64) string { return number(seconds/60, 1) + " min" }
+
+// runoffChart draws a pass against what the soil can take through it.
+func runoffChart(e env, d display, out, name string, pass pattern.Pass, l config.Landing, deficit float64) error {
+	_, trace, err := l.Soil.Trace(pass.Rate, pass.Duration, deficit, l.Storage)
+	if err != nil {
+		return err
+	}
+	unit := d.pick("mm/h", "in/h")
+	landing := svg.Series{Name: "landing", Colour: "#2e6da4", Fill: true}
+	takes := svg.Series{Name: "the soil can take", Colour: "#a0522d"}
+	// the soil takes without limit as the first water lands; keep the chart to scale
+	top := 3 * pass.Peak
+	for i, x := range trace {
+		if i%20 != 0 && i != len(trace)-1 {
+			continue
+		}
+		m := x.T / 60
+		landing.X, landing.Y = append(landing.X, m), append(landing.Y, units.In(x.Rate, units.Rate, unit))
+		takes.X, takes.Y = append(takes.X, m), append(takes.Y, units.In(math.Min(x.Capacity, top), units.Rate, unit))
+	}
+	title := "a pass at the last outlet"
+	if name != "" {
+		title = name + ": " + title
+	}
+	c := svg.Chart{Title: title, XLabel: "minutes into the pass", YLabel: unit, Series: []svg.Series{landing, takes}}
+	return writeOut(e, out, c.Draw())
+}

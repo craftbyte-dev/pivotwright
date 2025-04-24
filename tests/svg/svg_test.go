@@ -73,3 +73,25 @@ func TestPlan(t *testing.T) {
 		t.Errorf("a bare plan %v", c)
 	}
 }
+
+func TestChart(t *testing.T) {
+	c := svg.Chart{
+		Title: "End of the lateral", XLabel: "minutes", YLabel: "mm/h",
+		Series: []svg.Series{
+			{Name: "landing", Colour: "#2e6da4", X: []float64{0, 5, 10}, Y: []float64{0, 80, 0}, Fill: true},
+			{Name: "the soil takes", Colour: "#a0522d", X: []float64{0, 5, 10}, Y: []float64{200, 40, 30}},
+		},
+	}
+	out := c.Draw()
+	counts := parses(t, out)
+	if counts["polyline"] != 2 || counts["polygon"] != 1 {
+		t.Errorf("%v", counts)
+	}
+	for _, want := range []string{"End of the lateral", "minutes", "the soil takes", ">200<", ">10<"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	empty := svg.Chart{Title: "nothing"}.Draw()
+	parses(t, empty)
+}

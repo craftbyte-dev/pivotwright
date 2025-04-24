@@ -142,24 +142,48 @@ const Steps = 4000
 // Pass works out a pass of the given rate (m/s against seconds) and duration on soil with
 // the given deficit, where the surface holds up to `storage` in its hollows.
 func (s Soil) Pass(rate func(t float64) float64, duration, deficit, storage float64) (Result, error) {
+	res, _, err := s.run(rate, duration, deficit, storage, false)
+	return res, err
+}
+
+// Sample is the state of a pass at one moment.
+type Sample struct {
+	T        float64 // seconds into the pass
+	Rate     float64 // landing, m/s
+	Capacity float64 // what the soil could take, m/s
+	Ponded   float64 // standing on the surface, m
+}
+
+// Trace works out a pass as Pass does and returns the state at each step as well.
+func (s Soil) Trace(rate func(t float64) float64, duration, deficit, storage float64) (Result, []Sample, error) {
+	return s.run(rate, duration, deficit, storage, true)
+}
+
+func (s Soil) run(rate func(t float64) float64, duration, deficit, storage float64, record bool) (Result, []Sample, error) {
 	if err := s.Validate(); err != nil {
-		return Result{}, err
+		return Result{}, nil, err
 	}
 	if !(duration > 0) {
-		return Result{}, errors.New("a pass must last some time")
+		return Result{}, nil, errors.New("a pass must last some time")
 	}
 	if storage < 0 || deficit < 0 {
-		return Result{}, errors.New("surface storage and the soil's deficit cannot be below zero")
+		return Result{}, nil, errors.New("surface storage and the soil's deficit cannot be below zero")
 	}
 	res := Result{Ponding: -1}
+	var trace []Sample
+	if record {
+		trace = make([]Sample, 0, Steps)
+	}
 	dt := duration / Steps
 	F, h := 0.0, 0.0
 	for i := 0; i < Steps; i++ {
 		t := (float64(i) + 0.5) * dt
-		in := rate(t) * dt
+		r := rate(t)
+		in := r * dt
 		res.Applied += in
 		avail := h + in
-		took := math.Min(avail, s.take(F, deficit, dt))
+		can := s.take(F, deficit, dt)
+		took := math.Min(avail, can)
 		F += took
 		h = avail - took
 		if h > 1e-12 && res.Ponding < 0 {
@@ -169,8 +193,11 @@ func (s Soil) Pass(rate func(t float64) float64, duration, deficit, storage floa
 			res.Runoff += h - storage
 			h = storage
 		}
+		if record {
+			trace = append(trace, Sample{T: t, Rate: r, Capacity: can / dt, Ponded: h})
+		}
 	}
 	// what stands in the hollows soaks in after the band has gone
 	res.Infiltrated = F + h
-	return res, nil
+	return res, trace, nil
 }

@@ -128,3 +128,36 @@ func TestPassRefuses(t *testing.T) {
 		t.Error("an empty soil")
 	}
 }
+
+func TestTrace(t *testing.T) {
+	s := soil.Textures["silt loam"]
+	p, _ := pattern.PassAt(pattern.Elliptical, 0.05/(math.Pi*409*409), 405, 8, 0.025)
+	res, trace, err := s.Trace(p.Rate, p.Duration, s.Deficit(0.4), 0.002)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, _ := s.Pass(p.Rate, p.Duration, s.Deficit(0.4), 0.002)
+	if res != plain || len(trace) != soil.Steps {
+		t.Fatalf("trace %d steps, %+v against %+v", len(trace), res, plain)
+	}
+	// the soil's capacity only falls, and water stands once the rate passes it
+	for i := 1; i < len(trace); i++ {
+		if trace[i].Capacity > trace[i-1].Capacity*(1+1e-9) || trace[i].T <= trace[i-1].T {
+			t.Fatalf("step %d: %+v after %+v", i, trace[i], trace[i-1])
+		}
+	}
+	if res.Ponding < 0 {
+		t.Fatal("an 8 m spray at the end of the lateral never ponded on silt loam")
+	}
+	for _, x := range trace {
+		if x.T < res.Ponding && x.Ponded > 0 {
+			t.Fatalf("water stood at %v before ponding at %v", x.T, res.Ponding)
+		}
+		if x.Ponded > 0.002+1e-15 {
+			t.Fatalf("more stood than the hollows hold: %v", x.Ponded)
+		}
+	}
+	if _, _, err := s.Trace(p.Rate, 0, 0.1, 0); err == nil {
+		t.Error("a trace of no time")
+	}
+}
