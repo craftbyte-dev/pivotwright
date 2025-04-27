@@ -78,3 +78,14 @@ func TestInfo(t *testing.T) {
 		t.Errorf("%+v", m)
 	}
 }
+
+func TestInfoSpeed(t *testing.T) {
+	r := run("info", machineFile(t, withSpeed))
+	if !strings.Contains(r.out, "the last tower runs 9.0 ft/min, a turn at full speed in 14.7 h") {
+		t.Errorf("%s", r.out)
+	}
+	drive := strings.Replace(north, `"drop": "8 ft"`, `"drop": "8 ft", "drive": {"centre": 40, "wheel": 52, "tyre": "11.2-38"}`, 1)
+	if r := run("info", "--units", "metric", machineFile(t, drive)); !strings.Contains(r.out, "3.68 m/min") {
+		t.Errorf("%s", r.out)
+	}
+}

@@ -69,6 +69,7 @@ type raw struct {
 	Friction    *rawFriction  `json:"friction"`
 	Catalog     string        `json:"catalog"`
 	Speed       string        `json:"speed"`
+	Drive       *rawDrive     `json:"drive"`
 	Ground      *rawGround    `json:"ground"`
 	Sprinkler   *rawSprinkler `json:"sprinkler"`
 	Soil        *rawSoil      `json:"soil"`
@@ -179,6 +180,14 @@ func Parse(data []byte) (File, error) {
 	}
 	if f.Speed > 10.0/60 {
 		return File{}, fmt.Errorf("speed: %s is faster than any pivot tower drives; is it the speed of the last tower?", r.Speed)
+	}
+	if r.Drive != nil {
+		if r.Speed != "" {
+			return File{}, errors.New("drive: give the last tower's speed or its drive, not both")
+		}
+		if f.Speed, err = driveSpeed(*r.Drive); err != nil {
+			return File{}, err
+		}
 	}
 	return f, nil
 }

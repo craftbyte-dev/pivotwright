@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/craftbyte-dev/pivotwright/units"
@@ -41,6 +42,10 @@ func runInfo(e env, args []string) error {
 	fmt.Fprintf(w, "  towers at %s %s\n", strings.Join(towers, ", "), d.pick("m", "ft"))
 	fmt.Fprintf(w, "  %d outlets; a full turn waters %s\n", len(m.Outlets()), d.area(m.Area()))
 	fmt.Fprintf(w, "  system flow %s, %s\n", d.flow(f.Spec.Flow), d.capacity(f.Spec.Flow/m.Area()))
+	if f.Speed > 0 {
+		turn := 2 * math.Pi * m.LastTower() / f.Speed
+		fmt.Fprintf(w, "  the last tower runs %s, a turn at full speed in %s\n", d.speed(f.Speed), hours(turn))
+	}
 	return nil
 }
 
@@ -58,4 +63,11 @@ func (d display) capacity(perArea float64) string {
 		return number(units.In(perArea*units.Acre, units.Flow, "gpm"), 2) + " gpm/ac"
 	}
 	return number(units.In(perArea*1e4, units.Flow, "L/s"), 2) + " L/s per ha"
+}
+
+func (d display) speed(v float64) string {
+	if d.us {
+		return units.Format(v, units.Speed, "ft/min", 1)
+	}
+	return units.Format(v, units.Speed, "m/min", 2)
 }
