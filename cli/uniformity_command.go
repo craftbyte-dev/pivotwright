@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/application"
 	"github.com/craftbyte-dev/pivotwright/design"
@@ -74,7 +73,7 @@ func runUniformity(e env, args []string) error {
 		fmt.Fprintf(w, "at %s%% timer the mean catch is %s\n", number(*timer, 0), d.depth(res.Mean))
 	}
 	fmt.Fprintf(w, "CU %s%%, DU %s%%\n\n", number(res.CU, 1), number(res.DU, 1))
-	tw := tabwriter.NewWriter(w, 2, 4, 2, ' ', tabwriter.AlignRight)
+	tw := table(w)
 	fmt.Fprintln(tw, "\tfrom\tto\tmean\tCU\t")
 	start := 0.0
 	ends := append(f.Machine.Towers(), f.Machine.Length())

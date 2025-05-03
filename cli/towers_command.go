@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/towers"
 	"github.com/craftbyte-dev/pivotwright/units"
@@ -51,7 +50,7 @@ func runTowers(e env, args []string) error {
 	if err != nil {
 		return usagef("%v", err)
 	}
-	w := tabwriter.NewWriter(e.stdout, 2, 4, 2, ' ', tabwriter.AlignRight)
+	w := table(e.stdout)
 	fmt.Fprintln(w, "\tradius\tcarries\ta wheel\tpatch\tground\ttrack a turn\tspeed\t")
 	heavy := 0
 	for _, tw := range ts {

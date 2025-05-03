@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -29,7 +28,7 @@ func runField(e env, args []string) error {
 		return err
 	}
 	if !f.Field.Given {
-		return errors.New(`the machine file gives no "field" boundary`)
+		return missing("field", "boundary")
 	}
 	b, c := f.Field.Boundary, f.Field.Pivot
 	r := f.Machine.Length()

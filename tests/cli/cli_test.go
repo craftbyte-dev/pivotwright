@@ -89,3 +89,22 @@ func TestInfoSpeed(t *testing.T) {
 		t.Errorf("%s", r.out)
 	}
 }
+
+func TestHelpFiles(t *testing.T) {
+	r := run("help", "files")
+	if r.code != cli.OK {
+		t.Fatalf("%+v", r)
+	}
+	// every key the reader takes is in the help
+	for _, key := range []string{"name", "units", "spans", "overhang", "flow", "endPressure", "regulator", "drop", "friction", "catalog", "speed", "drive", "ground", "sprinkler", "soil", "season", "supply", "field", "endGun"} {
+		if !strings.Contains(r.out, "  "+key+" ") {
+			t.Errorf("help files does not describe %q", key)
+		}
+	}
+	if !strings.Contains(run().err, "pivotwright help files") {
+		t.Error("the overview does not point to help files")
+	}
+	if r := run("pump", machineFile(t, north)); !strings.Contains(r.err, "pivotwright help files shows how") {
+		t.Errorf("%+v", r)
+	}
+}

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/et"
 	"github.com/craftbyte-dev/pivotwright/units"
@@ -75,19 +74,15 @@ func runET(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	var d display
-	switch *override {
-	case "", "metric":
-	case "us":
-		d.us = true
-	default:
-		return usagef(`--units takes "metric" or "us", not %q`, *override)
+	d, err := plainDisplay(*override)
+	if err != nil {
+		return err
 	}
 	recs, err := readWeather(path)
 	if err != nil {
 		return err
 	}
-	w := tabwriter.NewWriter(e.stdout, 2, 4, 2, ' ', tabwriter.AlignRight)
+	w := table(e.stdout)
 	fmt.Fprintln(w, "date\ttmax\ttmin\tradiation\tET0\train\t")
 	var total, rain float64
 	week := make([]float64, 0, len(recs))

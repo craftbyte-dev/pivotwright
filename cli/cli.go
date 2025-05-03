@@ -96,13 +96,17 @@ func overview() string {
 	for _, n := range names {
 		fmt.Fprintf(&b, "  %-12s %s\n", n, commands[n].summary)
 	}
-	b.WriteString("\npivotwright help <command> shows a command's options.\n")
+	b.WriteString("\npivotwright help <command> shows a command's options; pivotwright help files the files it reads.\n")
 	return b.String()
 }
 
 func help(e env, rest []string) int {
 	if len(rest) == 0 {
 		fmt.Fprint(e.stdout, overview())
+		return OK
+	}
+	if rest[0] == "files" {
+		fmt.Fprint(e.stdout, filesHelp)
 		return OK
 	}
 	c, ok := commands[rest[0]]

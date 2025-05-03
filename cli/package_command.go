@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/design"
 	"github.com/craftbyte-dev/pivotwright/units"
@@ -63,7 +62,7 @@ func runPackage(e env, args []string) error {
 			"flow_L_s": round(p.Flow*1000, 3), "sprinklers": rows,
 		})
 	}
-	w := tabwriter.NewWriter(e.stdout, 2, 4, 2, ' ', tabwriter.AlignRight)
+	w := table(e.stdout)
 	fmt.Fprintln(w, "outlet\tradius\tnozzle\tpipe\tat nozzle\tflow\twanted\t")
 	plugged, starved := 0, 0
 	for _, sp := range p.Sprinklers {

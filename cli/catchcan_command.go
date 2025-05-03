@@ -40,13 +40,9 @@ func runCatchcan(e env, args []string) error {
 	if *least < 0 || *least > 100 {
 		return usagef("--least takes a percentage, not %g", *least)
 	}
-	var d display
-	switch *override {
-	case "", "metric":
-	case "us":
-		d.us = true
-	default:
-		return usagef(`--units takes "metric" or "us", not %q`, *override)
+	d, err := plainDisplay(*override)
+	if err != nil {
+		return err
 	}
 	file, err := os.Open(path)
 	if err != nil {

@@ -4,8 +4,11 @@ package cli
 
 import (
 	"flag"
+	"fmt"
+	"io"
 	"strconv"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/config"
 	"github.com/craftbyte-dev/pivotwright/units"
@@ -71,6 +74,22 @@ func number(v float64, decimals int) string {
 	return s
 }
 
+// table lines up columns to the right, as every report's tables are.
+func table(w io.Writer) *tabwriter.Writer {
+	return tabwriter.NewWriter(w, 2, 4, 2, ' ', tabwriter.AlignRight)
+}
+
+// plainDisplay is the display for a command with no machine file to take units from.
+func plainDisplay(override string) (display, error) {
+	switch override {
+	case "", "metric":
+		return display{}, nil
+	case "us":
+		return display{us: true}, nil
+	}
+	return display{}, usagef(`--units takes "metric" or "us", not %q`, override)
+}
+
 // unitsFlag lets a command override the machine file's choice of units.
 func unitsFlag(fs *flag.FlagSet) *string {
 	return fs.String("units", "", `write results in "metric" or "us" units, whatever the file says`)
@@ -98,4 +117,10 @@ func count(n int, thing string) string {
 		return "1 " + thing
 	}
 	return strconv.Itoa(n) + " " + thing + "s"
+}
+
+// missing is the error for a command that needs a part of the machine file the file
+// leaves out.
+func missing(key, what string) error {
+	return fmt.Errorf("the machine file gives no %q %s; pivotwright help files shows how to write it", key, what)
 }

@@ -1,10 +1,8 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"math"
-	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/config"
 	"github.com/craftbyte-dev/pivotwright/design"
@@ -47,7 +45,7 @@ func runRunoff(e env, args []string) error {
 	}
 	l := f.Landing
 	if !l.HasSoil {
-		return errors.New(`the machine file gives no "soil" for the water to land on`)
+		return missing("soil", "for the water to land on")
 	}
 	p, err := design.Design(f.Machine, f.Spec)
 	if err != nil {
@@ -57,7 +55,7 @@ func runRunoff(e env, args []string) error {
 	deficit := l.Soil.Deficit(l.Wetness)
 	fmt.Fprintf(e.stdout, "%s of %s on %s, %s wetted, the soil %s of the way to saturated\n\n",
 		d.depth(depth), l.Device.Name, l.Soil.Name, d.length(l.Device.Throw), number(l.Wetness*100, 0)+"%")
-	w := tabwriter.NewWriter(e.stdout, 2, 4, 2, ' ', tabwriter.AlignRight)
+	w := table(e.stdout)
 	fmt.Fprintln(w, "\tradius\taverage\tpeak\twet for\tponds after\trunoff\t")
 	worst := 0.0
 	places := append(f.Machine.Towers(), p.Sprinklers[len(p.Sprinklers)-1].Radius)

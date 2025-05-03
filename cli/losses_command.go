@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/design"
 	"github.com/craftbyte-dev/pivotwright/losses"
@@ -75,7 +74,7 @@ func runLosses(e env, args []string) error {
 		}
 	}
 	fmt.Fprintf(e.stdout, "%s C, %s%% humidity, wind %s\n\n", number(w.Temperature, 1), number(w.Humidity, 0), d.speedWind(w.Wind))
-	tw := tabwriter.NewWriter(e.stdout, 2, 4, 2, ' ', tabwriter.AlignRight)
+	tw := table(e.stdout)
 	fmt.Fprintln(tw, "\tradius\tnozzle\tat nozzle\tlost\t")
 	towers := f.Machine.Towers()
 	next := 0

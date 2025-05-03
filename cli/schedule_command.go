@@ -1,10 +1,8 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"math"
-	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/balance"
 	"github.com/craftbyte-dev/pivotwright/et"
@@ -35,10 +33,10 @@ func runSchedule(e env, args []string) error {
 		return err
 	}
 	if !f.Season.Given {
-		return errors.New(`the machine file gives no "season" to run`)
+		return missing("season", "to run")
 	}
 	if !f.Landing.HasSoil {
-		return errors.New(`the machine file gives no "soil" to hold the water`)
+		return missing("soil", "to hold the water")
 	}
 	app, _, err := applicationOf(f)
 	if err != nil {
@@ -78,7 +76,7 @@ func runSchedule(e env, args []string) error {
 	}
 	fmt.Fprintf(e.stdout, "%s planted %s on %s; %s a pass at %s%% timer, a turn in %s, up to %s h a day\n\n",
 		f.Season.Crop.Name, f.Season.Planted.Format("2 January"), f.Landing.Soil.Name, d.depth(pivot.Depth), number(timer, 0), hours(pivot.Turn), number(pivot.Hours, 0))
-	w := tabwriter.NewWriter(e.stdout, 2, 4, 2, ' ', tabwriter.AlignRight)
+	w := table(e.stdout)
 	fmt.Fprintln(w, "date\tstage\tET0\train\tran\tdepletion\tworst\treadily available\tshort\t")
 	step := 7
 	if *daily {

@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/application"
 	"github.com/craftbyte-dev/pivotwright/config"
@@ -22,7 +20,7 @@ func init() {
 // applicationOf is the timer model of a machine file with its package's flow.
 func applicationOf(f config.File) (application.Machine, design.Package, error) {
 	if f.Speed == 0 {
-		return application.Machine{}, design.Package{}, errors.New(`the machine file gives no "speed" for the last tower`)
+		return application.Machine{}, design.Package{}, missing("speed", "for the last tower")
 	}
 	p, err := design.Design(f.Machine, f.Spec)
 	if err != nil {
@@ -65,7 +63,7 @@ func runDepth(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	w := tabwriter.NewWriter(e.stdout, 2, 4, 2, ' ', tabwriter.AlignRight)
+	w := table(e.stdout)
 	fmt.Fprintln(w, "timer\tturn\tdepth\t")
 	for _, r := range rows {
 		fmt.Fprintf(w, "%s%%\t%s\t%s\t\n", number(r.Timer, 0), hours(r.Turn), d.depth(r.Depth))

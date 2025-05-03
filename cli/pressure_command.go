@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"math"
-	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/config"
 	"github.com/craftbyte-dev/pivotwright/design"
@@ -49,7 +48,7 @@ func runPressure(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	w := tabwriter.NewWriter(e.stdout, 2, 4, 2, ' ', tabwriter.AlignRight)
+	w := table(e.stdout)
 	fmt.Fprintln(w, "\tradius\tground\tflow in pipe\tfriction\tpressure\t")
 	fmt.Fprintf(w, "pivot\t%s\t%s\t%s\t%s\t%s\t\n", d.length(0), d.length(0), d.flow(shown.Flow+f.Spec.Conditions.EndFlow), d.length(0), d.pressure(shown.Inlet))
 	for i, r := range f.Machine.Towers() {

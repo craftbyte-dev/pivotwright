@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"math"
 
@@ -40,7 +39,7 @@ func runPump(e env, args []string) error {
 		return err
 	}
 	if !f.Supply.Given {
-		return errors.New(`the machine file gives no "supply" for the pump`)
+		return missing("supply", "for the pump")
 	}
 	p, err := design.Design(f.Machine, f.Spec)
 	if err != nil {
