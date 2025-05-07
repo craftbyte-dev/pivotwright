@@ -40,11 +40,19 @@ func runInfo(e env, args []string) error {
 		towers = append(towers, number(r/d.lengthUnit(), 1))
 	}
 	fmt.Fprintf(w, "  towers at %s %s\n", strings.Join(towers, ", "), d.pick("m", "ft"))
-	fmt.Fprintf(w, "  %d outlets; a full turn waters %s\n", len(m.Outlets()), d.area(m.Area()))
-	fmt.Fprintf(w, "  system flow %s, %s\n", d.flow(f.Spec.Flow), d.capacity(f.Spec.Flow/m.Area()))
+	if f.Arc.Partial {
+		fmt.Fprintf(w, "  %d outlets; the arc from %s to %s degrees, %s of the circle, waters %s\n", len(m.Outlets()), number(f.Arc.From, 0), number(f.Arc.To, 0), number(f.Arc.Sweep(), 0), d.area(f.Watered()))
+	} else {
+		fmt.Fprintf(w, "  %d outlets; a full turn waters %s\n", len(m.Outlets()), d.area(m.Area()))
+	}
+	fmt.Fprintf(w, "  system flow %s, %s\n", d.flow(f.Spec.Flow), d.capacity(f.Spec.Flow/f.Watered()))
 	if f.Speed > 0 {
-		turn := 2 * math.Pi * m.LastTower() / f.Speed
-		fmt.Fprintf(w, "  the last tower runs %s, a turn at full speed in %s\n", d.speed(f.Speed), hours(turn))
+		turn := f.Arc.Share() * 2 * math.Pi * m.LastTower() / f.Speed
+		what := "a turn"
+		if f.Arc.Partial {
+			what = "a pass over the arc"
+		}
+		fmt.Fprintf(w, "  the last tower runs %s, %s at full speed in %s\n", d.speed(f.Speed), what, hours(turn))
 	}
 	return nil
 }

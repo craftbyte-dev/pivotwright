@@ -97,3 +97,26 @@ func TestValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestPartCircle(t *testing.T) {
+	full := quarter()
+	part := full
+	part.Sweep = 270
+	part.Area = full.Area * 0.75
+	// a pass over three quarters of the circle takes three quarters of the time and
+	// puts on the same depth
+	if r := part.Turn(50) / full.Turn(50); math.Abs(r-0.75) > 1e-12 {
+		t.Errorf("pass ratio %v", r)
+	}
+	if math.Abs(part.Depth(50)-full.Depth(50)) > 1e-15 {
+		t.Errorf("depths %v %v", part.Depth(50), full.Depth(50))
+	}
+	// and a day's running puts on a third more
+	if r := part.Daily() / full.Daily(); math.Abs(r-4.0/3) > 1e-12 {
+		t.Errorf("daily ratio %v", r)
+	}
+	part.Sweep = 400
+	if part.Validate() == nil {
+		t.Error("an arc of 400 degrees")
+	}
+}

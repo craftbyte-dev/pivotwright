@@ -42,6 +42,8 @@ type File struct {
 	// package is designed with the gun running.
 	Field  Field
 	EndGun EndGun
+	// Arc is the part of the circle the machine sweeps.
+	Arc Arc
 }
 
 type rawSpan struct {
@@ -77,6 +79,7 @@ type raw struct {
 	Supply      *rawSupply    `json:"supply"`
 	Field       *rawField     `json:"field"`
 	EndGun      *rawEndGun    `json:"endGun"`
+	Arc         *rawArc       `json:"arc"`
 }
 
 // DefaultSpacing is the outlet spacing of a span that does not give one: 114 inches,
@@ -174,6 +177,9 @@ func Parse(data []byte) (File, error) {
 	}
 	if f.EndGun.Given {
 		f.Spec.Conditions.EndFlow = f.EndGun.Gun.Flow()
+	}
+	if f.Arc, err = arc(r.Arc); err != nil {
+		return File{}, err
 	}
 	if f.Speed, err = quantity("speed", r.Speed, units.Speed, false); err != nil {
 		return File{}, err
@@ -315,3 +321,6 @@ func jsonError(data []byte, err error) error {
 	}
 	return err
 }
+
+// Watered is the ground the machine's arc waters out to the end of the lateral.
+func (f File) Watered() float64 { return f.Machine.Area() * f.Arc.Share() }

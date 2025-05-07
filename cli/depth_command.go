@@ -26,7 +26,7 @@ func applicationOf(f config.File) (application.Machine, design.Package, error) {
 	if err != nil {
 		return application.Machine{}, p, err
 	}
-	return application.Machine{Flow: p.Flow, Area: f.Machine.Area(), LastTower: f.Machine.LastTower(), Speed: f.Speed}, p, nil
+	return application.Machine{Flow: p.Flow, Area: f.Watered(), LastTower: f.Machine.LastTower(), Speed: f.Speed, Sweep: f.Arc.Sweep()}, p, nil
 }
 
 func runDepth(e env, args []string) error {
@@ -64,7 +64,11 @@ func runDepth(e env, args []string) error {
 		return err
 	}
 	w := table(e.stdout)
-	fmt.Fprintln(w, "timer\tturn\tdepth\t")
+	turn := "turn"
+	if f.Arc.Partial {
+		turn = "pass"
+	}
+	fmt.Fprintf(w, "timer\t%s\tdepth\t\n", turn)
 	for _, r := range rows {
 		fmt.Fprintf(w, "%s%%\t%s\t%s\t\n", number(r.Timer, 0), hours(r.Turn), d.depth(r.Depth))
 	}

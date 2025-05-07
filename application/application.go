@@ -18,6 +18,17 @@ type Machine struct {
 	Area      float64 // ground watered in a turn, m2
 	LastTower float64 // radius of the last tower, m
 	Speed     float64 // the last tower's full speed, m/s
+	// Sweep is the degrees a pass covers, for a machine on part of a circle that runs to
+	// the end of its arc and back; 0 or 360 for a full circle. Area is then the area the
+	// arc waters.
+	Sweep float64
+}
+
+func (m Machine) share() float64 {
+	if m.Sweep <= 0 || m.Sweep >= 360 {
+		return 1
+	}
+	return m.Sweep / 360
 }
 
 // Validate reports anything that leaves the depth undefined.
@@ -31,13 +42,16 @@ func (m Machine) Validate() error {
 		return fmt.Errorf("the last tower must stand away from the pivot")
 	case !(m.Speed > 0):
 		return fmt.Errorf("the last tower's speed must be above zero")
+	case m.Sweep < 0 || m.Sweep > 360:
+		return fmt.Errorf("an arc of %g degrees", m.Sweep)
 	}
 	return nil
 }
 
-// Turn is the time a full turn takes at a timer setting between 0 and 100 percent.
+// Turn is the time a full turn, or a pass over the arc, takes at a timer setting between
+// 0 and 100 percent.
 func (m Machine) Turn(timer float64) float64 {
-	return 2 * math.Pi * m.LastTower / m.Speed / (timer / 100)
+	return m.share() * 2 * math.Pi * m.LastTower / m.Speed / (timer / 100)
 }
 
 // Depth is the gross depth a turn puts on at a timer setting.

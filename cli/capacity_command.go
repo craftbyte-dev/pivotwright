@@ -45,7 +45,7 @@ func runCapacity(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	c := capacity.Check{Area: f.Machine.Area(), Efficiency: f.Season.Efficiency, Hours: f.Season.Hours, Peak: peak}
+	c := capacity.Check{Area: f.Watered(), Efficiency: f.Season.Efficiency, Hours: f.Season.Hours, Peak: peak}
 	if *hoursFlag != 0 {
 		c.Hours = *hoursFlag
 	}
