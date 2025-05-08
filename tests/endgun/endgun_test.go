@@ -103,3 +103,27 @@ func TestArcsEverywhereAndNowhere(t *testing.T) {
 		t.Errorf("no arc across north: %+v", arcs)
 	}
 }
+
+func TestWithin(t *testing.T) {
+	arcs := []endgun.Arc{{From: 20, To: 70}, {From: 110, To: 160}, {From: 340, To: 30}}
+	got := endgun.Within(arcs, 0, 360)
+	if len(got) != 3 {
+		t.Errorf("%+v", got)
+	}
+	// keep 45 to 135 only
+	got = endgun.Within(arcs, 45, 90)
+	if len(got) != 2 || got[0] != (endgun.Arc{From: 45, To: 70}) || got[1] != (endgun.Arc{From: 110, To: 135}) {
+		t.Errorf("%+v", got)
+	}
+	// a stretch across north, 350 to 20, lies inside the arc that wraps; the arc from 20
+	// only touches its end
+	got = endgun.Within(arcs, 350, 30)
+	if len(got) != 1 || got[0] != (endgun.Arc{From: 350, To: 20}) {
+		t.Errorf("%+v", got)
+	}
+	// an arc running past both ends of a short stretch is cut to it
+	got = endgun.Within([]endgun.Arc{{From: 300, To: 100}}, 10, 40)
+	if len(got) != 1 || got[0] != (endgun.Arc{From: 10, To: 50}) {
+		t.Errorf("%+v", got)
+	}
+}

@@ -124,3 +124,25 @@ func OnShare(arcs []Arc) float64 {
 	}
 	return s / 360
 }
+
+// Within keeps the parts of the arcs that lie on the stretch from `from` clockwise
+// through `sweep` degrees, for a machine that sweeps only part of its circle.
+func Within(arcs []Arc, from, sweep float64) []Arc {
+	if sweep >= 360 {
+		return arcs
+	}
+	rel := func(b float64) float64 { return math.Mod(b-from+720, 360) }
+	var out []Arc
+	for _, a := range arcs {
+		s0 := rel(a.From)
+		s1 := s0 + a.Sweep()
+		// the arc may wrap past the end of the stretch back into its start
+		for _, shift := range []float64{0, -360} {
+			lo, hi := math.Max(s0+shift, 0), math.Min(s1+shift, sweep)
+			if hi > lo {
+				out = append(out, Arc{From: math.Mod(from+lo, 360), To: math.Mod(from+hi, 360)})
+			}
+		}
+	}
+	return out
+}

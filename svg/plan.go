@@ -14,8 +14,11 @@ type Plan struct {
 	Radius   float64   // end of the lateral
 	Towers   []float64 // radii of the tower tracks
 	Gun      []GunArc  // stretches the end gun runs
-	Scale    string    // label of the scale bar, such as "200 m"
-	ScaleLen float64   // its length in metres
+	// Wedge, when Sweep is below 360, draws only the part of the circle the machine
+	// sweeps, clockwise from bearing From.
+	From, Sweep float64
+	Scale       string  // label of the scale bar, such as "200 m"
+	ScaleLen    float64 // its length in metres
 }
 
 // GunArc is a stretch of the turn the end gun waters out to Reach.
@@ -58,7 +61,11 @@ func (p Plan) Draw() string {
 		r := (p.Radius + g.Reach) / 2 * scale
 		d.Arc(cx, cy, r, g.From, g.To, Style{Stroke: "#5b9bd5", Width: (g.Reach - p.Radius) * scale, Fill: ""})
 	}
-	d.Circle(cx, cy, p.Radius*scale, Style{Stroke: "#2e6da4", Width: 1.5, Fill: "#cfe3f5"})
+	if p.Sweep > 0 && p.Sweep < 360 {
+		d.Wedge(cx, cy, p.Radius*scale, p.From, p.From+p.Sweep, Style{Stroke: "#2e6da4", Width: 1.5, Fill: "#cfe3f5"})
+	} else {
+		d.Circle(cx, cy, p.Radius*scale, Style{Stroke: "#2e6da4", Width: 1.5, Fill: "#cfe3f5"})
+	}
 	for _, t := range p.Towers {
 		d.Circle(cx, cy, t*scale, Style{Stroke: "#7a8a99", Width: 0.8, Dash: "4 3"})
 	}

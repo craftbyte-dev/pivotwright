@@ -105,6 +105,21 @@ func (d *Doc) Arc(cx, cy, r, a0, a1 float64, s Style) {
 	fmt.Fprintf(&d.b, `<path d="M %s %s A %s %s 0 %d 1 %s %s"%s/>`+"\n", f(x0), f(y0), f(r), f(r), large, f(x1), f(y1), s.attrs())
 }
 
+// Wedge draws a slice of a circle from its centre, clockwise from bearing a0 to a1.
+func (d *Doc) Wedge(cx, cy, r, a0, a1 float64, s Style) {
+	sweep := a1 - a0
+	for sweep <= 0 {
+		sweep += 360
+	}
+	x0, y0 := cx+r*math.Sin(a0*math.Pi/180), cy-r*math.Cos(a0*math.Pi/180)
+	x1, y1 := cx+r*math.Sin(a1*math.Pi/180), cy-r*math.Cos(a1*math.Pi/180)
+	large := 0
+	if sweep > 180 {
+		large = 1
+	}
+	fmt.Fprintf(&d.b, `<path d="M %s %s L %s %s A %s %s 0 %d 1 %s %s Z"%s/>`+"\n", f(cx), f(cy), f(x0), f(y0), f(r), f(r), large, f(x1), f(y1), s.attrs())
+}
+
 // Text writes a label; anchor is start, middle or end.
 func (d *Doc) Text(x, y float64, anchor, text string) {
 	fmt.Fprintf(&d.b, `<text x="%s" y="%s" text-anchor="%s">%s</text>`+"\n", f(x), f(y), anchor, html.EscapeString(text))

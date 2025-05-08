@@ -60,12 +60,12 @@ func runMap(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	p := svg.Plan{Title: f.Name, Radius: f.Machine.Length(), Towers: f.Machine.Towers()}
+	p := svg.Plan{Title: f.Name, Radius: f.Machine.Length(), Towers: f.Machine.Towers(), From: f.Arc.From, Sweep: f.Arc.Sweep()}
 	if f.Field.Given {
 		p.Boundary, p.Pivot = f.Field.Boundary, f.Field.Pivot
 		if f.EndGun.Given {
 			added := f.EndGun.Gun.Added()
-			for _, a := range endgun.Arcs(p.Boundary, p.Pivot, p.Radius, added, f.EndGun.Cover) {
+			for _, a := range endgun.Within(endgun.Arcs(p.Boundary, p.Pivot, p.Radius, added, f.EndGun.Cover), f.Arc.From, f.Arc.Sweep()) {
 				p.Gun = append(p.Gun, svg.GunArc{From: a.From, To: a.To, Reach: p.Radius + added})
 			}
 		}

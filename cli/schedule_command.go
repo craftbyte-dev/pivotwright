@@ -68,7 +68,7 @@ func runSchedule(e env, args []string) error {
 	field := balance.Field{Crop: f.Season.Crop, Available: f.Landing.Soil.Available}
 	pivot := schedule.Pivot{
 		Turn: app.Turn(timer), Depth: f.Season.Depth, Efficiency: f.Season.Efficiency,
-		Hours: f.Season.Hours, Sectors: f.Season.Sectors,
+		Hours: f.Season.Hours, Sectors: f.Season.Sectors, Wiper: f.Arc.Partial,
 	}
 	res, err := schedule.Simulate(field, pivot, first, days)
 	if err != nil {
@@ -101,9 +101,10 @@ func runSchedule(e env, args []string) error {
 	fmt.Fprintf(e.stdout, "\n%s turns in %s, %s gross over the field\n", number(res.Turns, 1), hours(res.Hours*3600), d.depth(res.Gross))
 	if res.Stressed > 0 {
 		k, worst := res.WorstSector()
-		from := float64(k) / float64(pivot.Sectors) * 360
-		fmt.Fprintf(e.stdout, "the crop went short on %s; the worst sector, %s to %s degrees round from the start, on %s\n",
-			count(res.Stressed, "sector day"), number(from, 0), number(from+360/float64(pivot.Sectors), 0), count(worst.Stressed, "day"))
+		width := f.Arc.Sweep() / float64(pivot.Sectors)
+		from := math.Mod(f.Arc.From+float64(k)*width, 360)
+		fmt.Fprintf(e.stdout, "the crop went short on %s; the worst sector, %s to %s degrees, on %s\n",
+			count(res.Stressed, "sector day"), number(from, 0), number(from+width, 0), count(worst.Stressed, "day"))
 		return errFindings
 	}
 	fmt.Fprintln(e.stdout, "the crop never went short of water")

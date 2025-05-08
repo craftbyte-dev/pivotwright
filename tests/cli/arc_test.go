@@ -47,3 +47,28 @@ func TestArcMistakes(t *testing.T) {
 		}
 	}
 }
+
+func TestPartCircleField(t *testing.T) {
+	text := strings.Replace(partCircle, `"arc"`, quarterField+`, "endGun": {"nozzle": "0.6 in", "booster": "25 psi"}, "arc"`, 1)
+	r := run("field", machineFile(t, text))
+	if r.code != cli.OK || !strings.Contains(r.out, "the arc waters") || !strings.Contains(r.out, "beyond the arc") {
+		t.Fatalf("%+v", r)
+	}
+	// the gun keeps to the arc: no arc reaches into the north corner, 315 to 45
+	runs := r.out[strings.Index(r.out, "runs from"):]
+	if strings.Contains(runs[:strings.Index(runs, "\n")], "343.0") {
+		t.Errorf("the gun runs off the arc: %s", runs)
+	}
+	m := run("map", machineFile(t, text))
+	if !strings.Contains(m.out, " Z\"") {
+		t.Errorf("no wedge in the plan")
+	}
+}
+
+func TestPartCircleSchedule(t *testing.T) {
+	text := strings.Replace(partCircle, `"arc"`, `"soil": {"texture": "sand"}, "season": `+maizeSeason+`, "hours": 1}, "arc"`, 1)
+	r := run("schedule", machineFile(t, text), julyWeather)
+	if r.code != cli.Findings || !strings.Contains(r.out, "the worst sector") {
+		t.Errorf("%+v", r)
+	}
+}

@@ -169,3 +169,26 @@ func TestSimulateRefuses(t *testing.T) {
 		t.Error("negative ET0")
 	}
 }
+
+func TestWiperReversesAtTheEnds(t *testing.T) {
+	p := pivot()
+	p.Wiper = true
+	p.Sectors = 12
+	res, err := schedule.Simulate(field(), p, 60, season(0.007)[:60])
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the end sectors are passed twice in a row on each reversal, the middle ones once
+	// each way, so the ends get no fewer passes than the middle
+	ends := res.Sectors[0].Passes + res.Sectors[11].Passes
+	middle := res.Sectors[5].Passes + res.Sectors[6].Passes
+	if ends < middle-2 || res.Gross == 0 {
+		t.Errorf("ends %d middle %d", ends, middle)
+	}
+	round := pivot()
+	round.Sectors = 12
+	r2, _ := schedule.Simulate(field(), round, 60, season(0.007)[:60])
+	if r2.Gross == 0 || res.Sectors[0].Passes == r2.Sectors[0].Passes && res.Sectors[11].Passes == r2.Sectors[11].Passes && res.Sectors[5].Passes == r2.Sectors[5].Passes {
+		t.Error("a wiper ran the same as a full circle")
+	}
+}

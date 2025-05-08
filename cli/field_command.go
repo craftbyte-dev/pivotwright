@@ -33,20 +33,25 @@ func runField(e env, args []string) error {
 	b, c := f.Field.Boundary, f.Field.Pivot
 	r := f.Machine.Length()
 	whole := b.Area()
-	circle := math.Pi * r * r
-	inside := b.AreaInRing(c, 0, r, 0, 360)
+	from, sweep := f.Arc.From, f.Arc.Sweep()
+	circle := math.Pi * r * r * f.Arc.Share()
+	inside := b.AreaInRing(c, 0, r, from, sweep)
 	w := e.stdout
-	fmt.Fprintf(w, "the field is %s; the circle waters %s of it, %s%%\n", d.area(whole), d.area(inside), number(100*inside/whole, 1))
-	if over := circle - inside; over > 0.001*circle {
-		fmt.Fprintf(w, "%s of the circle lies outside the boundary\n", d.area(over))
+	what := "the circle"
+	if f.Arc.Partial {
+		what = "the arc"
 	}
-	fmt.Fprintf(w, "%s is left dry beyond the circle\n", d.area(whole-inside))
+	fmt.Fprintf(w, "the field is %s; %s waters %s of it, %s%%\n", d.area(whole), what, d.area(inside), number(100*inside/whole, 1))
+	if over := circle - inside; over > 0.001*circle {
+		fmt.Fprintf(w, "%s of %s lies outside the boundary\n", d.area(over), what)
+	}
+	fmt.Fprintf(w, "%s is left dry beyond %s\n", d.area(whole-inside), what)
 	if !f.EndGun.Given {
 		return nil
 	}
 	g := f.EndGun
 	added := g.Gun.Added()
-	arcs := endgun.Arcs(b, c, r, added, g.Cover)
+	arcs := endgun.Within(endgun.Arcs(b, c, r, added, g.Cover), from, sweep)
 	in, out := endgun.Coverage(b, c, r, added, arcs)
 	fmt.Fprintf(w, "\nend gun: %s at %s throws %s and adds %s to the radius\n", d.flow(g.Gun.Flow()), d.pressure(g.Gun.Pressure), d.length(g.Gun.Throw()), d.length(added))
 	if len(arcs) == 0 {

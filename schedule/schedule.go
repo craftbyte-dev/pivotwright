@@ -25,6 +25,9 @@ type Pivot struct {
 	Hours      float64 // hours a day the machine may run
 	Sectors    int     // pieces the field is split into
 	Start      float64 // where the lateral stands on the first day, as a share of a turn
+	// Wiper is a machine on part of a circle: it runs to the end of its arc, reverses
+	// and runs back, so Turn is a pass over the arc and the sectors split the arc.
+	Wiper bool
 }
 
 // Validate reports a machine that cannot be run.
@@ -90,6 +93,19 @@ func (r Result) WorstSector() (int, Sector) {
 	return best, r.Sectors[best]
 }
 
+// next is the sector the machine moves into after `at`: round the circle, or for a wiper
+// on to the end of its arc and back.
+func next(at int, dir *int, n int, wiper bool) int {
+	if !wiper {
+		return (at + 1) % n
+	}
+	if at+*dir < 0 || at+*dir >= n {
+		*dir = -*dir
+		return at
+	}
+	return at + *dir
+}
+
 // Simulate runs the season from `first` days after planting, one entry of days a day.
 func Simulate(f balance.Field, p Pivot, first int, days []balance.Day) (Result, error) {
 	if err := f.Validate(); err != nil {
@@ -108,6 +124,7 @@ func Simulate(f balance.Field, p Pivot, first int, days []balance.Day) (Result, 
 	net := p.Net()
 	at := int(math.Floor(p.Start * float64(n)))
 	into := 0.0 // hours already spent crossing sector at
+	dir := 1    // which way round the machine is going
 	for d, in := range days {
 		if in.ET0 < 0 || in.Rain < 0 || math.IsNaN(in.ET0+in.Rain) {
 			return Result{}, fmt.Errorf("day %d: ET0 %v and rain %v", d, in.ET0, in.Rain)
@@ -129,7 +146,7 @@ func Simulate(f balance.Field, p Pivot, first int, days []balance.Day) (Result, 
 				res.Sectors[at].Passes++
 				watered++
 				into = 0
-				at = (at + 1) % n
+				at = next(at, &dir, n, p.Wiper)
 			}
 		}
 		ran := p.Hours - left
