@@ -1,0 +1,16 @@
+{
+  "name": "Hillside wiper",
+  "units": "us",
+  "spans": [
+    {"count": 4, "length": "160 ft", "pipe": "6 5/8", "spacing": "57 in"}
+  ],
+  "overhang": {"length": "60 ft", "pipe": "4 1/2", "spacing": "57 in"},
+  "flow": "420 gpm",
+  "endPressure": "20 psi",
+  "drop": "6 ft",
+  "speed": "8.5 ft/min",
+  "arc": {"from": 200, "to": 110},
+  "ground": {"slope": "4%", "toward": 270},
+  "sprinkler": {"type": "spray"},
+  "soil": {"texture": "silt loam", "wetness": 0.5}
+}

@@ -1,0 +1,32 @@
+{
+  "name": "Home circle",
+  "units": "metric",
+  "spans": [
+    {"count": 3, "length": "55 m", "pipe": "8 5/8", "spacing": "2.9 m"},
+    {"count": 3, "length": "55 m", "pipe": "6 5/8", "spacing": "2.9 m"}
+  ],
+  "overhang": {"length": "20 m", "pipe": "5 9/16", "spacing": "1.45 m"},
+  "flow": "38 L/s",
+  "endPressure": "170 kPa",
+  "regulator": "100 kPa",
+  "drop": "2.4 m",
+  "drive": {"hz": 50, "centre": 40, "wheel": 50, "tyre": "14.9-24"},
+  "sprinkler": {"type": "rotator", "throw": "14 m"},
+  "soil": {"texture": "sandy loam", "wetness": 0.4, "storage": "4 mm"},
+  "season": {
+    "crop": "maize", "planted": "2025-05-01",
+    "site": {"latitude": 41.2, "elevation": "370 m", "windAt": "3 m"},
+    "depth": "18 mm", "hours": 20, "efficiency": 0.85
+  },
+  "supply": {
+    "lift": "35 m", "rise": "2 m", "riser": "4.5 m",
+    "main": {"length": "300 m", "pipe": "200 mm", "friction": {"c": 145}, "fittings": 0.1},
+    "pump": {"shutoff": "95 m", "flow": "40 L/s", "head": "78 m", "efficiency": 0.76},
+    "motor": 0.93, "price": 0.21
+  },
+  "field": {
+    "unit": "m", "pivot": [400, 390],
+    "boundary": [[0, 0], [800, 0], [810, 780], [380, 800], [0, 770]]
+  },
+  "endGun": {"nozzle": "16 mm", "booster": "150 kPa", "cover": 0.6}
+}

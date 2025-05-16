@@ -1,0 +1,130 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: gofmt, vet and staticcheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then echo "not formatted:"; echo "$out"; exit 1; fi
+      - name: vet
+        run: go vet ./...
+      - name: vet for windows and macos
+        run: |
+          GOOS=windows go vet ./...
+          GOOS=darwin go vet ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@2024.1.1 ./...
+
+  test:
+    name: tests on ${{ matrix.os }} go ${{ matrix.go }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-latest]
+        go: ["1.23.5"]
+        include:
+          - os: ubuntu-24.04
+            go: "1.24.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: build
+        run: go build ./...
+      - name: test
+        run: go test -count=1 -shuffle=on ./...
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: test with coverage across every package
+        # the race detector runs the season and pass simulations many times slower
+        run: go test -count=1 -race -timeout 30m -coverpkg=./... -coverprofile=coverage.out ./...
+      - name: at least 90 percent
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {sub("%", "", $3); print $3}')
+          echo "total coverage $total%"
+          awk -v t="$total" 'BEGIN { exit !(t >= 90) }'
+
+  fuzz:
+    name: fuzz the readers
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: quantities
+        run: go test ./tests/units -run '^$' -fuzz '^FuzzParse$' -fuzztime 30s
+      - name: machine files
+        run: go test ./tests/config -run '^$' -fuzz '^FuzzParse$' -fuzztime 40s
+
+  examples:
+    name: examples through the command line
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: build
+        run: go build -o pivotwright ./cmd/pivotwright
+      - name: every machine reads and lints
+        run: ./pivotwright lint examples/*.json
+      - name: reports
+        # 0 is a machine in order, 3 one found wanting; anything else is a failure
+        run: |
+          expect() {
+            want=$1; shift
+            set +e; "$@"; got=$?; set -e
+            if [ "$got" -ne "$want" ]; then echo "exit $got from $*, wanted $want"; exit 1; fi
+          }
+          expect 0 ./pivotwright package examples/north-quarter.json
+          expect 0 ./pivotwright report examples/home-circle.json
+          expect 0 ./pivotwright schedule examples/home-circle.json examples/july-weather.csv
+          expect 3 ./pivotwright runoff --depth "0.75 in" examples/hillside-wiper.json
+          expect 0 ./pivotwright catchcan --can "4 in" examples/north-quarter-cans.csv
+          expect 0 ./pivotwright et --lat 41.2 --elevation "1200 ft" examples/july-weather.csv
+      - name: drawings
+        run: |
+          ./pivotwright map --out home.svg examples/home-circle.json
+          ./pivotwright map --out wiper.svg examples/hillside-wiper.json
+          ./pivotwright runoff --depth "0.75 in" --allow 100 --svg pass.svg examples/hillside-wiper.json
+      - name: a new machine file reads back
+        run: |
+          ./pivotwright new --units us --name "Test quarter" --out test.json
+          ./pivotwright report test.json

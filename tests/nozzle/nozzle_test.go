@@ -108,7 +108,7 @@ func TestRegulator(t *testing.T) {
 	if p, _ := r.Outlet(psi(1)); p != 0 {
 		t.Errorf("nearly dry: %v", p)
 	}
-	if !nozzle.Standard(psi(15)) || nozzle.Standard(psi(17)) {
+	if !nozzle.Standard(psi(15)) || nozzle.Standard(psi(17)) || !nozzle.Standard(100e3) || !nozzle.Standard(140e3) {
 		t.Error("standard settings")
 	}
 }

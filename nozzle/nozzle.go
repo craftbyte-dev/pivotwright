@@ -139,10 +139,11 @@ func (r Regulator) Outlet(inlet float64) (float64, bool) {
 	return math.Max(0, math.Min(r.Nominal, inlet-r.Loss)), false
 }
 
-// Standard reports whether p is one of the sold settings, to within a tenth of a psi.
+// Standard reports whether p is one of the sold settings. Metric labels are the psi
+// settings rounded, 15 psi sold as 100 kPa, so a setting within 0.6 psi counts.
 func Standard(p float64) bool {
 	for _, s := range Settings {
-		if math.Abs(units.In(p, units.Pressure, "psi")-s) < 0.1 {
+		if math.Abs(units.In(p, units.Pressure, "psi")-s) < 0.6 {
 			return true
 		}
 	}

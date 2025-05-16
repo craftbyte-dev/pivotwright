@@ -58,11 +58,15 @@ func runField(e env, args []string) error {
 		fmt.Fprintln(w, "  the field nowhere reaches far enough past the circle for it to run")
 		return nil
 	}
-	parts := make([]string, len(arcs))
-	for i, a := range arcs {
-		parts[i] = number(a.From, 1) + " to " + number(math.Mod(a.To, 360), 1)
+	if len(arcs) == 1 && arcs[0].Sweep() >= 360 {
+		fmt.Fprintln(w, "  runs all the way round: the field reaches past its strip everywhere")
+	} else {
+		parts := make([]string, len(arcs))
+		for i, a := range arcs {
+			parts[i] = number(a.From, 1) + " to " + number(math.Mod(a.To, 360), 1)
+		}
+		fmt.Fprintf(w, "  runs from %s degrees, %s%% of each turn\n", strings.Join(parts, ", "), number(100*endgun.OnShare(arcs), 0))
 	}
-	fmt.Fprintf(w, "  runs from %s degrees, %s%% of each turn\n", strings.Join(parts, ", "), number(100*endgun.OnShare(arcs), 0))
 	fmt.Fprintf(w, "  waters %s more, bringing the field to %s%%; %s is thrown past the boundary\n", d.area(in), number(100*(inside+in)/whole, 1), d.area(out))
 	return nil
 }
