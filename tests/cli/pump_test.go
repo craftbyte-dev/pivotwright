@@ -21,7 +21,7 @@ func TestPump(t *testing.T) {
 	if r.code != cli.OK && r.code != cli.Findings {
 		t.Fatalf("%+v", r)
 	}
-	for _, want := range []string{"total dynamic head at 799.6 gpm:", "pivot pressure 36.9 psi, 85.3 ft of head", "riser 14.0 ft, rise to the pivot 6.0 ft, lift 150.0 ft", "main line 1300.0 ft of 8.0 in bore", "the pump runs at", "kWh an acre inch", "an acre inch at 0.110 a kWh"} {
+	for _, want := range []string{"total dynamic head at 799.6 gpm:", "pivot pressure 36.9 psi, 85.3 ft of head", "riser 14.0 ft, rise to the pivot 6.0 ft, lift 150.0 ft", "main line 1300.0 ft of 8.000 in bore", "the pump runs at", "kWh an acre inch", "an acre inch at 0.110 a kWh"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("missing %q in\n%s", want, r.out)
 		}

@@ -17,7 +17,6 @@ import (
 	"github.com/craftbyte-dev/pivotwright/design"
 	"github.com/craftbyte-dev/pivotwright/hydraulics"
 	"github.com/craftbyte-dev/pivotwright/machine"
-	"github.com/craftbyte-dev/pivotwright/nozzle"
 	"github.com/craftbyte-dev/pivotwright/units"
 )
 
@@ -60,26 +59,26 @@ type rawFriction struct {
 }
 
 type raw struct {
-	Name        string        `json:"name"`
-	Units       string        `json:"units"`
-	Spans       []rawSpan     `json:"spans"`
-	Overhang    *rawSpan      `json:"overhang"`
-	Flow        string        `json:"flow"`
-	EndPressure string        `json:"endPressure"`
-	Regulator   string        `json:"regulator"`
-	Drop        string        `json:"drop"`
-	Friction    *rawFriction  `json:"friction"`
-	Catalog     string        `json:"catalog"`
-	Speed       string        `json:"speed"`
-	Drive       *rawDrive     `json:"drive"`
-	Ground      *rawGround    `json:"ground"`
-	Sprinkler   *rawSprinkler `json:"sprinkler"`
-	Soil        *rawSoil      `json:"soil"`
-	Season      *rawSeason    `json:"season"`
-	Supply      *rawSupply    `json:"supply"`
-	Field       *rawField     `json:"field"`
-	EndGun      *rawEndGun    `json:"endGun"`
-	Arc         *rawArc       `json:"arc"`
+	Name        string          `json:"name"`
+	Units       string          `json:"units"`
+	Spans       []rawSpan       `json:"spans"`
+	Overhang    *rawSpan        `json:"overhang"`
+	Flow        string          `json:"flow"`
+	EndPressure string          `json:"endPressure"`
+	Regulator   string          `json:"regulator"`
+	Drop        string          `json:"drop"`
+	Friction    *rawFriction    `json:"friction"`
+	Catalog     json.RawMessage `json:"catalog"`
+	Speed       string          `json:"speed"`
+	Drive       *rawDrive       `json:"drive"`
+	Ground      *rawGround      `json:"ground"`
+	Sprinkler   *rawSprinkler   `json:"sprinkler"`
+	Soil        *rawSoil        `json:"soil"`
+	Season      *rawSeason      `json:"season"`
+	Supply      *rawSupply      `json:"supply"`
+	Field       *rawField       `json:"field"`
+	EndGun      *rawEndGun      `json:"endGun"`
+	Arc         *rawArc         `json:"arc"`
 }
 
 // DefaultSpacing is the outlet spacing of a span that does not give one: 114 inches,
@@ -237,11 +236,8 @@ func spec(f *File, r raw) error {
 	if s.Drop, err = quantity("drop", r.Drop, units.Length, false); err != nil {
 		return err
 	}
-	switch strings.ToLower(r.Catalog) {
-	case "", "plain":
-		s.Catalog = nozzle.Plain
-	default:
-		return fmt.Errorf("catalog: no nozzle catalog %q (plain)", r.Catalog)
+	if s.Catalog, err = catalog(r.Catalog); err != nil {
+		return err
 	}
 	s.Conditions.Friction, err = friction(r.Friction)
 	return err

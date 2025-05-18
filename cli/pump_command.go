@@ -102,7 +102,10 @@ func runPump(e env, args []string) error {
 
 func (d display) bore(m float64) string {
 	if d.us {
-		return units.Format(m, units.Length, "in", 1)
+		return units.Format(m, units.Length, "in", 3)
+	}
+	if m < 0.02 {
+		return units.Format(m, units.Length, "mm", 2)
 	}
 	return units.Format(m, units.Length, "mm", 0)
 }
