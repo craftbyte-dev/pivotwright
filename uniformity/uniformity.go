@@ -55,6 +55,11 @@ func Score(cans []Can, from float64) (Result, error) {
 		if math.IsNaN(c.Radius) || math.IsNaN(c.Depth) || c.Depth < 0 || c.Radius < 0 {
 			return res, fmt.Errorf("a can at %v caught %v", c.Radius, c.Depth)
 		}
+		// no pivot reaches 5 km; past that, and past depths no catch could hold, the
+		// weighted sums only overflow
+		if c.Radius > 5000 || c.Depth > 1000 {
+			return res, fmt.Errorf("a can at %.0f m catching %.3f m is not on a pivot", c.Radius, c.Depth)
+		}
 		if c.Radius < from {
 			res.Excluded++
 			continue
@@ -107,9 +112,13 @@ func lowQuarter(cans []Can, sw float64) float64 {
 	need := sw / 4
 	took, sum := 0.0, 0.0
 	for _, c := range byDepth {
+		if took >= need {
+			break
+		}
+		// a can at the pivot point stands for no ground at all
 		w := math.Min(c.Radius, need-took)
 		if w <= 0 {
-			break
+			continue
 		}
 		took += w
 		sum += w * c.Depth

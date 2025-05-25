@@ -66,12 +66,24 @@ func TestOrderAndExclusion(t *testing.T) {
 	}
 }
 
+func TestCansAtThePivotPointWeighNothing(t *testing.T) {
+	cans := []uniformity.Can{{Radius: 0, Depth: 0}, {Radius: 0, Depth: 0}, {Radius: 0, Depth: 0}, {Radius: 1, Depth: 10}}
+	r, err := uniformity.Score(cans, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.DU != 100 || r.CU != 100 || r.LowMean != 10 {
+		t.Errorf("%+v", r)
+	}
+}
+
 func TestScoreRefuses(t *testing.T) {
 	cases := map[string][]uniformity.Can{
-		"at least 4":  line(1, 2, 3),
-		"caught -1":   line(1, 2, -1, 4),
-		"no can":      line(0, 0, 0, 0),
-		"pivot point": {{Depth: 1}, {Depth: 2}, {Depth: 3}, {Depth: 4}},
+		"at least 4":        line(1, 2, 3),
+		"caught -1":         line(1, 2, -1, 4),
+		"no can":            line(0, 0, 0, 0),
+		"pivot point":       {{Depth: 1}, {Depth: 2}, {Depth: 3}, {Depth: 4}},
+		"is not on a pivot": {{Radius: 1e308}, {Radius: 1e308}, {Radius: 1, Depth: 1}, {Radius: 2}},
 	}
 	for want, cans := range cases {
 		if _, err := uniformity.Score(cans, 0); err == nil || !strings.Contains(err.Error(), want) {
@@ -112,4 +124,27 @@ func TestRead(t *testing.T) {
 			t.Errorf("%q: %v", text, err)
 		}
 	}
+}
+
+func FuzzRead(f *testing.F) {
+	f.Add("radius (ft),depth (in)\n100,0.5\n200,0.55\n300,0.6\n400,0.5\n", 0.0)
+	f.Add("radius (m),volume (mL)\n10,100\n20,90\n30,95\n40,99\n", 0.1)
+	f.Add("radius (m),depth (mm)\n-1,2\n0,0\n1e308,1\n5,1e308\n", 0.0)
+	// found by the fuzzer: cans a 1e308 m out overflowed the weights
+	f.Add("radius (m),depth (m)\n0,0\n1e308,0\n1e308,0\n1,01", 0.0)
+	// found by the fuzzer: dry cans at the pivot point once made the low quarter NaN
+	f.Add("radius (m),depth (m)\n0,0\n0,0\n0,0\n1,10", -64.0)
+	f.Fuzz(func(t *testing.T, text string, can float64) {
+		cans, err := uniformity.Read(strings.NewReader(text), can)
+		if err != nil {
+			return
+		}
+		res, err := uniformity.Score(cans, 0)
+		if err != nil {
+			return
+		}
+		if math.IsNaN(res.CU) || res.CU > 100+1e-9 || math.IsNaN(res.DU) {
+			t.Fatalf("CU %v DU %v from %d cans", res.CU, res.DU, res.Cans)
+		}
+	})
 }

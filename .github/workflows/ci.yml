@@ -90,6 +90,10 @@ jobs:
         run: go test ./tests/units -run '^$' -fuzz '^FuzzParse$' -fuzztime 30s
       - name: machine files
         run: go test ./tests/config -run '^$' -fuzz '^FuzzParse$' -fuzztime 40s
+      - name: weather files
+        run: go test ./tests/et -run '^$' -fuzz '^FuzzReadWeather$' -fuzztime 30s
+      - name: catch can tests
+        run: go test ./tests/uniformity -run '^$' -fuzz '^FuzzRead$' -fuzztime 30s
 
   examples:
     name: examples through the command line

@@ -70,3 +70,22 @@ func TestReadWeatherRefuses(t *testing.T) {
 		}
 	}
 }
+
+func FuzzReadWeather(f *testing.F) {
+	f.Add("date,tmax (F),tmin (F),rain (in)\n2025-07-01,90,62,\n2025-07-02,88,60,0.4\n")
+	f.Add("date,wind (km/h),solar (langley)\n2025-01-01,3,200\n")
+	f.Add("date,tmax (C)\n2025-02-28,1e308\n2025-03-01,-1e308\n")
+	f.Fuzz(func(t *testing.T, text string) {
+		recs, err := et.ReadWeather(strings.NewReader(text))
+		if err != nil {
+			return
+		}
+		for i, r := range recs {
+			if i > 0 && !r.Date.Equal(recs[i-1].Date.AddDate(0, 0, 1)) {
+				t.Fatalf("row %d does not follow the one before", i)
+			}
+			// a day read without error can be worked out or refused, never crash
+			_, _ = et.PenmanMonteith(et.Site{Latitude: 40}, r.Day)
+		}
+	})
+}
