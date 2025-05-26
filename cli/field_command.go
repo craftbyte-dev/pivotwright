@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/craftbyte-dev/pivotwright/config"
 	"github.com/craftbyte-dev/pivotwright/endgun"
 )
 
@@ -19,6 +20,7 @@ func init() {
 func runField(e env, args []string) error {
 	fs := flags("field")
 	override := unitsFlag(fs)
+	asJSON := fs.Bool("json", false, "write the areas and arcs as JSON, in SI units")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -36,6 +38,9 @@ func runField(e env, args []string) error {
 	from, sweep := f.Arc.From, f.Arc.Sweep()
 	circle := math.Pi * r * r * f.Arc.Share()
 	inside := b.AreaInRing(c, 0, r, from, sweep)
+	if *asJSON {
+		return fieldJSON(e, f, whole, inside, circle)
+	}
 	w := e.stdout
 	what := "the circle"
 	if f.Arc.Partial {
@@ -69,4 +74,31 @@ func runField(e env, args []string) error {
 	}
 	fmt.Fprintf(w, "  waters %s more, bringing the field to %s%%; %s is thrown past the boundary\n", d.area(in), number(100*(inside+in)/whole, 1), d.area(out))
 	return nil
+}
+
+type arcJSON struct {
+	From float64 `json:"from_deg"`
+	To   float64 `json:"to_deg"`
+}
+
+func fieldJSON(e env, f config.File, whole, inside, circle float64) error {
+	doc := map[string]any{
+		"field_ha": round(whole/1e4, 3), "watered_ha": round(inside/1e4, 3),
+		"outside_ha": round(math.Max(0, circle-inside)/1e4, 3), "dry_ha": round((whole-inside)/1e4, 3),
+	}
+	if f.EndGun.Given {
+		r, added := f.Machine.Length(), f.EndGun.Gun.Added()
+		b, c := f.Field.Boundary, f.Field.Pivot
+		arcs := endgun.Within(endgun.Arcs(b, c, r, added, f.EndGun.Cover), f.Arc.From, f.Arc.Sweep())
+		in, out := endgun.Coverage(b, c, r, added, arcs)
+		list := make([]arcJSON, len(arcs))
+		for i, a := range arcs {
+			list[i] = arcJSON{From: round(a.From, 1), To: round(math.Mod(a.To, 360), 1)}
+		}
+		doc["end_gun"] = map[string]any{
+			"flow_L_s": round(f.EndGun.Gun.Flow()*1000, 3), "throw_m": round(f.EndGun.Gun.Throw(), 2), "added_m": round(added, 2),
+			"arcs": list, "on_share": round(endgun.OnShare(arcs), 4), "watered_ha": round(in/1e4, 3), "thrown_out_ha": round(out/1e4, 3),
+		}
+	}
+	return writeJSON(e, doc)
 }

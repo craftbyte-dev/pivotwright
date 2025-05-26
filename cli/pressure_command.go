@@ -21,6 +21,7 @@ func runPressure(e env, args []string) error {
 	fs := flags("pressure")
 	override := unitsFlag(fs)
 	bearing := fs.Float64("bearing", math.NaN(), "show the lateral pointing along this compass bearing on a sloping field")
+	asJSON := fs.Bool("json", false, "write the towers as JSON, in SI units")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -47,6 +48,9 @@ func runPressure(e env, args []string) error {
 	points, err := shown.Points(f.Machine)
 	if err != nil {
 		return err
+	}
+	if *asJSON {
+		return pressureJSON(e, f.Machine.Towers(), shown, points)
 	}
 	w := table(e.stdout)
 	fmt.Fprintln(w, "\tradius\tground\tflow in pipe\tfriction\tpressure\t")
@@ -120,4 +124,27 @@ func lastBefore(points []hydraulics.Point, r float64) (hydraulics.Point, bool) {
 		out, found = p, true
 	}
 	return out, found
+}
+
+type pointJSON struct {
+	Name     string  `json:"name"`
+	Radius   float64 `json:"radius_m"`
+	Rise     float64 `json:"ground_m"`
+	Flow     float64 `json:"flow_L_s"`
+	Friction float64 `json:"friction_m"`
+	Pressure float64 `json:"pressure_kPa"`
+}
+
+func pressureJSON(e env, towers []float64, p design.Package, points []hydraulics.Point) error {
+	row := func(name string, pt hydraulics.Point) pointJSON {
+		return pointJSON{Name: name, Radius: round(pt.Radius, 3), Rise: round(pt.Rise, 3), Flow: round(pt.Flow*1000, 3), Friction: round(pt.Loss, 3), Pressure: round(pt.Pressure/1000, 2)}
+	}
+	rows := []pointJSON{{Name: "pivot", Flow: round((p.Flow+p.Spec.Conditions.EndFlow)*1000, 3), Pressure: round(p.Inlet/1000, 2)}}
+	for i, r := range towers {
+		if pt, ok := lastBefore(points, r); ok {
+			rows = append(rows, row(fmt.Sprintf("tower %d", i+1), pt))
+		}
+	}
+	rows = append(rows, row("last outlet", points[len(points)-1]))
+	return writeJSON(e, rows)
 }
