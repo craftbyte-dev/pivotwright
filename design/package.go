@@ -132,12 +132,7 @@ func (s Spec) atNozzle(pipe float64) (float64, bool) {
 // conditions, which may differ from those it was designed for: another end gun, or the
 // lateral standing on a slope.
 func (p Package) Run(m machine.Machine, inlet float64, c hydraulics.Conditions) (Package, error) {
-	outs := make([]machine.Outlet, len(p.Sprinklers))
-	q := make([]float64, len(p.Sprinklers))
-	for i, sp := range p.Sprinklers {
-		outs[i] = sp.Outlet
-		q[i] = sp.Flow
-	}
+	outs, q := p.lines()
 	run := Package{Spec: p.Spec, Inlet: inlet, Sprinklers: append([]Sprinkler(nil), p.Sprinklers...)}
 	run.Spec.Conditions = c
 	for it := 0; it < 200; it++ {
@@ -171,13 +166,19 @@ func (p Package) Run(m machine.Machine, inlet float64, c hydraulics.Conditions) 
 	return run, nil
 }
 
-// Points is the state of the pipe at each outlet as the package runs.
-func (p Package) Points(m machine.Machine) ([]hydraulics.Point, error) {
+// lines are the package's outlets and the flow each passes, as the hydraulics take them.
+func (p Package) lines() ([]machine.Outlet, []float64) {
 	outs := make([]machine.Outlet, len(p.Sprinklers))
 	q := make([]float64, len(p.Sprinklers))
 	for i, sp := range p.Sprinklers {
 		outs[i] = sp.Outlet
 		q[i] = sp.Flow
 	}
+	return outs, q
+}
+
+// Points is the state of the pipe at each outlet as the package runs.
+func (p Package) Points(m machine.Machine) ([]hydraulics.Point, error) {
+	outs, q := p.lines()
 	return hydraulics.Lateral(m, outs, q, p.Inlet, p.Spec.Conditions)
 }

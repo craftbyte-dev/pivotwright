@@ -85,6 +85,102 @@ type raw struct {
 // every other outlet of the common 57 inch pattern.
 const DefaultSpacing = 114 * units.Inch
 
+func machineOf(f *File, r raw) error {
+	f.Machine.Name = r.Name
+	if len(r.Spans) == 0 {
+		return errors.New("spans: a machine needs at least one span")
+	}
+	for i, rs := range r.Spans {
+		path := fmt.Sprintf("spans[%d]", i)
+		s, err := span(path, rs)
+		if err != nil {
+			return err
+		}
+		n := rs.Count
+		if n == 0 {
+			n = 1
+		}
+		if n < 0 || n > 60 {
+			return fmt.Errorf("%s.count: %d is not a number of spans", path, rs.Count)
+		}
+		for k := 0; k < n; k++ {
+			f.Machine.Spans = append(f.Machine.Spans, s)
+		}
+	}
+	if r.Overhang != nil {
+		if r.Overhang.Count > 1 {
+			return errors.New("overhang.count: a machine has one overhang")
+		}
+		s, err := span("overhang", *r.Overhang)
+		if err != nil {
+			return err
+		}
+		f.Machine.Overhang = s
+	}
+	return f.Machine.Validate()
+}
+
+func groundOf(f *File, r raw) (err error) {
+	if f.Ground, err = ground(r.Ground); err != nil {
+		return err
+	}
+	f.Spec.Conditions.Elevation = f.Ground.At(f.Ground.Toward)
+	return nil
+}
+
+func landingOf(f *File, r raw) (err error) {
+	f.Landing, err = landing(r.Sprinkler, r.Soil)
+	return err
+}
+
+func seasonOf(f *File, r raw) (err error) {
+	f.Season, err = season(r.Season)
+	return err
+}
+
+func supplyOf(f *File, r raw) (err error) {
+	f.Supply, err = supply(r.Supply)
+	return err
+}
+
+func fieldOf(f *File, r raw) (err error) {
+	f.Field, err = field(r.Field)
+	return err
+}
+
+func endGunOf(f *File, r raw) (err error) {
+	if f.EndGun, err = endGun(r.EndGun, f.Spec.End); err != nil {
+		return err
+	}
+	if f.EndGun.Given {
+		f.Spec.Conditions.EndFlow = f.EndGun.Gun.Flow()
+	}
+	return nil
+}
+
+func arcOf(f *File, r raw) (err error) {
+	f.Arc, err = arc(r.Arc)
+	return err
+}
+
+// speedOf reads the last tower's speed, given outright or worked out from its drive.
+func speedOf(f *File, r raw) (err error) {
+	if f.Speed, err = quantity("speed", r.Speed, units.Speed, false); err != nil {
+		return err
+	}
+	if f.Speed > 10.0/60 {
+		return fmt.Errorf("speed: %s is faster than any pivot tower drives; is it the speed of the last tower?", r.Speed)
+	}
+	if r.Drive == nil {
+		return nil
+	}
+	if r.Speed != "" {
+		return errors.New("drive: give the last tower's speed or its drive, not both")
+	}
+	f.Speed, err = driveSpeed(*r.Drive)
+	return err
+}
+
 // Load reads a machine file from disk.
 func Load(path string) (File, error) {
 	data, err := os.ReadFile(path)
@@ -117,80 +213,11 @@ func Parse(data []byte) (File, error) {
 	default:
 		return File{}, fmt.Errorf(`units: %q is neither "metric" nor "us"`, r.Units)
 	}
-	f.Machine.Name = r.Name
-	if len(r.Spans) == 0 {
-		return File{}, errors.New("spans: a machine needs at least one span")
-	}
-	for i, rs := range r.Spans {
-		path := fmt.Sprintf("spans[%d]", i)
-		s, err := span(path, rs)
-		if err != nil {
-			return File{}, err
-		}
-		n := rs.Count
-		if n == 0 {
-			n = 1
-		}
-		if n < 0 || n > 60 {
-			return File{}, fmt.Errorf("%s.count: %d is not a number of spans", path, rs.Count)
-		}
-		for k := 0; k < n; k++ {
-			f.Machine.Spans = append(f.Machine.Spans, s)
-		}
-	}
-	if r.Overhang != nil {
-		if r.Overhang.Count > 1 {
-			return File{}, errors.New("overhang.count: a machine has one overhang")
-		}
-		s, err := span("overhang", *r.Overhang)
-		if err != nil {
-			return File{}, err
-		}
-		f.Machine.Overhang = s
-	}
-	if err := f.Machine.Validate(); err != nil {
-		return File{}, err
-	}
-	if err := spec(&f, r); err != nil {
-		return File{}, err
-	}
-	var err error
-	if f.Ground, err = ground(r.Ground); err != nil {
-		return File{}, err
-	}
-	f.Spec.Conditions.Elevation = f.Ground.At(f.Ground.Toward)
-	if f.Landing, err = landing(r.Sprinkler, r.Soil); err != nil {
-		return File{}, err
-	}
-	if f.Season, err = season(r.Season); err != nil {
-		return File{}, err
-	}
-	if f.Supply, err = supply(r.Supply); err != nil {
-		return File{}, err
-	}
-	if f.Field, err = field(r.Field); err != nil {
-		return File{}, err
-	}
-	if f.EndGun, err = endGun(r.EndGun, f.Spec.End); err != nil {
-		return File{}, err
-	}
-	if f.EndGun.Given {
-		f.Spec.Conditions.EndFlow = f.EndGun.Gun.Flow()
-	}
-	if f.Arc, err = arc(r.Arc); err != nil {
-		return File{}, err
-	}
-	if f.Speed, err = quantity("speed", r.Speed, units.Speed, false); err != nil {
-		return File{}, err
-	}
-	if f.Speed > 10.0/60 {
-		return File{}, fmt.Errorf("speed: %s is faster than any pivot tower drives; is it the speed of the last tower?", r.Speed)
-	}
-	if r.Drive != nil {
-		if r.Speed != "" {
-			return File{}, errors.New("drive: give the last tower's speed or its drive, not both")
-		}
-		if f.Speed, err = driveSpeed(*r.Drive); err != nil {
+	// each part of the file in turn; later parts lean on earlier ones, the end gun on
+	// the end pressure the spec reads
+	steps := []func(*File, raw) error{machineOf, spec, groundOf, landingOf, seasonOf, supplyOf, fieldOf, endGunOf, arcOf, speedOf}
+	for _, step := range steps {
+		if err := step(&f, r); err != nil {
 			return File{}, err
 		}
 	}
