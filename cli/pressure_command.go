@@ -12,7 +12,7 @@ import (
 func init() {
 	register("pressure", command{
 		summary: "pressure and flow in the pipe at each tower, and around a sloping field",
-		usage:   "pivotwright pressure [--bearing DEG] [--units metric|us] <machine.json>",
+		usage:   "pivotwright pressure [--bearing DEG | --around] [--json] [--units metric|us] <machine.json>",
 		run:     runPressure,
 	})
 }
@@ -22,6 +22,7 @@ func runPressure(e env, args []string) error {
 	override := unitsFlag(fs)
 	bearing := fs.Float64("bearing", math.NaN(), "show the lateral pointing along this compass bearing on a sloping field")
 	asJSON := fs.Bool("json", false, "write the towers as JSON, in SI units")
+	around := fs.Bool("around", false, "on a sloping field, the end pressure and flow every 30 degrees round")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -36,6 +37,9 @@ func runPressure(e env, args []string) error {
 	p, err := design.Design(f.Machine, f.Spec)
 	if err != nil {
 		return err
+	}
+	if *around {
+		return pressureAround(e, d, f, p)
 	}
 	shown := p
 	if !math.IsNaN(*bearing) {
@@ -147,4 +151,37 @@ func pressureJSON(e env, towers []float64, p design.Package, points []hydraulics
 	}
 	rows = append(rows, row("last outlet", points[len(points)-1]))
 	return writeJSON(e, rows)
+}
+
+// pressureAround runs the package with the lateral pointing every 30 degrees round a
+// sloping field, over the machine's arc.
+func pressureAround(e env, d display, f config.File, p design.Package) error {
+	if f.Ground.Slope == 0 {
+		return usagef("--around is for a field on a slope; this one has none")
+	}
+	w := table(e.stdout)
+	fmt.Fprintln(w, "bearing	end rises	last outlet	flow	short	")
+	starved := false
+	end := p.Sprinklers[len(p.Sprinklers)-1].Radius
+	for b := 0.0; b < 360; b += 30 {
+		if !f.Arc.Holds(b) {
+			continue
+		}
+		c := conditionsAt(f, b)
+		run, err := p.Run(f.Machine, p.Inlet, c)
+		if err != nil {
+			return err
+		}
+		n := starvedRegulators(f, run)
+		starved = starved || n > 0
+		rise := c.Elevation(end) - c.Elevation(0)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t\n", number(b, 0), d.length(rise), d.pressure(run.Sprinklers[len(run.Sprinklers)-1].Pipe), d.flow(run.Flow), count(n, "regulator"))
+	}
+	if err := w.Flush(); err != nil {
+		return err
+	}
+	if starved {
+		return errFindings
+	}
+	return nil
 }

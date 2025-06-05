@@ -119,3 +119,52 @@ func TestGroundMistakes(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestPressureAround(t *testing.T) {
+	path := machineFile(t, strings.Replace(north, `"drop": "8 ft"`, sloped, 1))
+	r := run("pressure", "--around", path)
+	if r.code != cli.OK {
+		t.Fatalf("%+v", r)
+	}
+	lines := strings.Split(strings.TrimSpace(r.out), "\n")
+	if len(lines) != 13 {
+		t.Fatalf("%q", lines)
+	}
+	// uphill at 90 the end stands 20.1 ft up at 25 psi; downhill at 270, 20.1 ft down
+	for _, l := range lines {
+		f := strings.Fields(l)
+		switch f[0] {
+		case "90":
+			if f[1] != "20.1" || f[3] != "25.0" {
+				t.Errorf("%q", l)
+			}
+		case "270":
+			if f[1] != "-20.1" || f[3] != "42.4" {
+				t.Errorf("%q", l)
+			}
+		}
+	}
+	// a wiper only shows the bearings on its arc
+	wiper := machineFile(t, strings.Replace(north, `"drop": "8 ft"`, sloped+`, "arc": {"from": 0, "to": 180}`, 1))
+	if w := run("pressure", "--around", wiper); strings.Count(w.out, "\n") != 8 {
+		t.Errorf("%s", w.out)
+	}
+	if r := run("pressure", "--around", machineFile(t, north)); r.code != cli.Usage {
+		t.Errorf("%+v", r)
+	}
+	starved := strings.Replace(strings.Replace(north, `"drop": "8 ft"`, sloped, 1), `"regulator": "15 psi"`, `"regulator": "25 psi"`, 1)
+	if r := run("pressure", "--around", machineFile(t, starved)); r.code != cli.Findings {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestPressureAroundMetric(t *testing.T) {
+	path := machineFile(t, strings.Replace(north, `"drop": "8 ft"`, sloped, 1))
+	r := run("pressure", "--around", "--units", "metric", path)
+	if r.code != cli.OK || !strings.Contains(r.out, " kPa") || !strings.Contains(r.out, "6.1 m") || !strings.Contains(r.out, "0 regulators") {
+		t.Errorf("%+v", r)
+	}
+	if h := run("help", "pressure"); !strings.Contains(h.out, "--around") {
+		t.Errorf("%s", h.out)
+	}
+}
