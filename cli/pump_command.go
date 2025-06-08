@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"math"
 
+	"github.com/craftbyte-dev/pivotwright/config"
 	"github.com/craftbyte-dev/pivotwright/design"
 	"github.com/craftbyte-dev/pivotwright/hydraulics"
 	"github.com/craftbyte-dev/pivotwright/pump"
@@ -70,7 +72,7 @@ func runPump(e env, args []string) error {
 		return errFindings
 	}
 	input := op.Power / f.Supply.Motor
-	fmt.Fprintf(w, "shaft %s, from the supply %s with a %s%% motor\n", d.power(op.Power), d.power(input), number(f.Supply.Motor*100, 0))
+	fmt.Fprintf(w, "shaft %s, from the supply %s with a %s%% motor, %s kWh an hour of running\n", d.power(op.Power), d.power(input), number(f.Supply.Motor*100, 0), number(input/1000, 1))
 	if spare := op.Head - s.TDH(); s.Holds && spare > 0.05*s.TDH() {
 		fmt.Fprintf(w, "%s of head more than the pivot needs is burnt in the regulators\n", d.head(spare))
 	}
@@ -108,4 +110,22 @@ func (d display) bore(m float64) string {
 		return units.Format(m, units.Length, "mm", 2)
 	}
 	return units.Format(m, units.Length, "mm", 0)
+}
+
+// supplyPower is what the supply draws, kW, with the package running as designed.
+func supplyPower(f config.File) (float64, error) {
+	p, err := design.Design(f.Machine, f.Spec)
+	if err != nil {
+		return 0, err
+	}
+	s := f.Supply.System
+	s.Flow, s.Inlet, s.Holds = p.Flow, p.Inlet, f.Spec.Regulator > 0
+	op, err := pump.Operating(f.Supply.Curve, s)
+	if err != nil {
+		return 0, err
+	}
+	if op.Efficiency == 0 {
+		return 0, errors.New("the pump runs past the end of its curve")
+	}
+	return op.Power / f.Supply.Motor / 1000, nil
 }

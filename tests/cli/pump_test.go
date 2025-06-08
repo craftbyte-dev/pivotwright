@@ -49,6 +49,14 @@ func TestPumpOnARegulatedPackage(t *testing.T) {
 	}
 }
 
+// The season's energy is the hourly figure the pump command gives, times the hours.
+func TestPumpHourlyEnergy(t *testing.T) {
+	r := run("pump", machineFile(t, withSupply(wellSupply)))
+	if !strings.Contains(r.out, "with a 93% motor, 61.0 kWh an hour of running") {
+		t.Errorf("%s", r.out)
+	}
+}
+
 func TestPumpWithoutACurve(t *testing.T) {
 	r := run("pump", machineFile(t, withSupply(`{"lift": "40 m"}`)))
 	if r.code != cli.OK || !strings.Contains(r.out, "water power") || strings.Contains(r.out, "the pump runs") || strings.Contains(r.out, "main line") {

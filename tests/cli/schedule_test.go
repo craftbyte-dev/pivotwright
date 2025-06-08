@@ -1,6 +1,9 @@
 package cli_test
 
 import (
+	"math"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -72,4 +75,44 @@ func TestScheduleMistakes(t *testing.T) {
 	if r := run("schedule", nospeed, julyWeather); r.code != cli.Failed || !strings.Contains(r.err, `"speed"`) {
 		t.Errorf("%+v", r)
 	}
+}
+
+func TestScheduleEnergy(t *testing.T) {
+	text := strings.Replace(withSpeed, `"speed": "9 ft/min"`, `"speed": "9 ft/min", "soil": {"texture": "silt loam"}, "supply": `+wellSupply+`, "season": `+maizeSeason+"}", 1)
+	r := run("schedule", machineFile(t, text), julyWeather)
+	if r.code != cli.OK || !strings.Contains(r.out, "the pump draws 81.8 hp for that:") || !strings.Contains(r.out, "kWh, ") || !strings.Contains(r.out, "at 0.110 a kWh") {
+		t.Errorf("%+v", r)
+	}
+	// a pump that cannot lift the water is refused before the season is run out
+	bad := strings.Replace(text, `"lift": "150 ft"`, `"lift": "400 ft"`, 1)
+	if r := run("schedule", machineFile(t, bad), julyWeather); r.code != cli.Failed || !strings.Contains(r.err, "cannot lift") {
+		t.Errorf("%+v", r)
+	}
+	// the energy is the power drawn times the hours the machine ran, to the rounding of
+	// the printed hours and horsepower
+	kw, kwh, h := scheduleFigures(t, r.out)
+	if math.Abs(kwh-kw*h) > 0.002*kwh {
+		t.Errorf("%v kWh from %v kW over %v h", kwh, kw, h)
+	}
+	// a flat curved pump on an open package with nothing to lift runs out past twice its
+	// rated flow, where it does no work, and the season says so
+	off := strings.Replace(strings.Replace(text, `"shutoff": "340 ft", "flow": "800 gpm", "head": "290 ft"`, `"shutoff": "330 ft", "flow": "300 gpm", "head": "300 ft"`, 1), `"regulator": "15 psi",`, "", 1)
+	off = strings.Replace(strings.Replace(off, `"lift": "150 ft", "rise": "6 ft", "riser": "14 ft",`, `"lift": "0 ft", "riser": "0 ft",`, 1), `"length": "1300 ft"`, `"length": "1 ft"`, 1)
+	if r := run("schedule", machineFile(t, off), julyWeather); r.code != cli.Failed || !strings.Contains(r.err, "past the end of its curve") {
+		t.Errorf("%+v", r)
+	}
+}
+
+// scheduleFigures reads the pump's kW, the season's kWh and the hours run from a schedule.
+func scheduleFigures(t *testing.T, out string) (kw, kwh, h float64) {
+	t.Helper()
+	m := regexp.MustCompile(`turns in ([0-9.]+) h, `).FindStringSubmatch(out)
+	e := regexp.MustCompile(`draws ([0-9.]+) hp for that: ([0-9]+) kWh`).FindStringSubmatch(out)
+	if m == nil || e == nil {
+		t.Fatalf("no figures in\n%s", out)
+	}
+	h, _ = strconv.ParseFloat(m[1], 64)
+	hp, _ := strconv.ParseFloat(e[1], 64)
+	kwh, _ = strconv.ParseFloat(e[2], 64)
+	return hp * 0.7457, kwh, h
 }

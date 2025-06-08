@@ -99,6 +99,18 @@ func runSchedule(e env, args []string) error {
 		return err
 	}
 	fmt.Fprintf(e.stdout, "\n%s turns in %s, %s gross over the field\n", number(res.Turns, 1), hours(res.Hours*3600), d.depth(res.Gross))
+	if f.Supply.Given && f.Supply.Curve.Flow > 0 {
+		kw, err := supplyPower(f)
+		if err != nil {
+			return err
+		}
+		energy := kw * res.Hours
+		fmt.Fprintf(e.stdout, "the pump draws %s for that: %s kWh", d.power(kw*1000), number(energy, 0))
+		if f.Supply.Price > 0 {
+			fmt.Fprintf(e.stdout, ", %s at %s a kWh", number(energy*f.Supply.Price, 2), number(f.Supply.Price, 3))
+		}
+		fmt.Fprintln(e.stdout)
+	}
 	if res.Stressed > 0 {
 		k, worst := res.WorstSector()
 		width := f.Arc.Sweep() / float64(pivot.Sectors)
