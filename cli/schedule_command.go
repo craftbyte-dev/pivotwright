@@ -7,6 +7,8 @@ import (
 	"github.com/craftbyte-dev/pivotwright/balance"
 	"github.com/craftbyte-dev/pivotwright/et"
 	"github.com/craftbyte-dev/pivotwright/schedule"
+	"github.com/craftbyte-dev/pivotwright/svg"
+	"github.com/craftbyte-dev/pivotwright/units"
 )
 
 func init() {
@@ -21,6 +23,7 @@ func runSchedule(e env, args []string) error {
 	fs := flags("schedule")
 	override := unitsFlag(fs)
 	daily := fs.Bool("daily", false, "a line for every day rather than every week")
+	chart := fs.String("svg", "", "also draw the depletion through the days, to this file")
 	files, err := manyFiles(fs, args)
 	if err != nil {
 		return err
@@ -98,6 +101,11 @@ func runSchedule(e env, args []string) error {
 	if err := w.Flush(); err != nil {
 		return err
 	}
+	if *chart != "" {
+		if err := depletionChart(e, d, *chart, f.Season.Crop.Name, res); err != nil {
+			return err
+		}
+	}
 	fmt.Fprintf(e.stdout, "\n%s turns in %s, %s gross over the field\n", number(res.Turns, 1), hours(res.Hours*3600), d.depth(res.Gross))
 	if f.Supply.Given && f.Supply.Curve.Flow > 0 {
 		kw, err := supplyPower(f)
@@ -121,4 +129,21 @@ func runSchedule(e env, args []string) error {
 	}
 	fmt.Fprintln(e.stdout, "the crop never went short of water")
 	return nil
+}
+
+// depletionChart draws the field's mean and worst depletion through the days against
+// the readily available water.
+func depletionChart(e env, d display, out, crop string, res schedule.Result) error {
+	unit := d.pick("mm", "in")
+	mean := svg.Series{Name: "mean depletion", Colour: "#2e6da4", Fill: true}
+	worst := svg.Series{Name: "worst sector", Colour: "#a0522d"}
+	raw := svg.Series{Name: "readily available", Colour: "#4a8a3a"}
+	for i, day := range res.Days {
+		x := float64(i)
+		mean.X, mean.Y = append(mean.X, x), append(mean.Y, units.In(day.Mean, units.Depth, unit))
+		worst.X, worst.Y = append(worst.X, x), append(worst.Y, units.In(day.Worst, units.Depth, unit))
+		raw.X, raw.Y = append(raw.X, x), append(raw.Y, units.In(day.RAW, units.Depth, unit))
+	}
+	c := svg.Chart{Title: crop + ": the root zone through the days", XLabel: "days", YLabel: unit, Series: []svg.Series{mean, worst, raw}}
+	return writeOut(e, out, c.Draw())
 }

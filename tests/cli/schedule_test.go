@@ -2,6 +2,8 @@ package cli_test
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -115,4 +117,19 @@ func scheduleFigures(t *testing.T, out string) (kw, kwh, h float64) {
 	hp, _ := strconv.ParseFloat(e[1], 64)
 	kwh, _ = strconv.ParseFloat(e[2], 64)
 	return hp * 0.7457, kwh, h
+}
+
+func TestScheduleChart(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "season.svg")
+	r := run("schedule", "--svg", out, seasonFile(t, maizeSeason+"}"), julyWeather)
+	if r.code != cli.OK || !strings.Contains(r.err, "wrote "+out) {
+		t.Fatalf("%+v", r)
+	}
+	data, _ := os.ReadFile(out)
+	if !strings.Contains(string(data), "maize: the root zone through the days") || strings.Count(string(data), "<polyline") != 3 {
+		t.Errorf("%s", data)
+	}
+	if r := run("schedule", "--svg", filepath.Join(t.TempDir(), "no", "x.svg"), seasonFile(t, maizeSeason+"}"), julyWeather); r.code != cli.Failed {
+		t.Errorf("%+v", r)
+	}
 }

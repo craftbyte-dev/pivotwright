@@ -82,3 +82,30 @@ func TestCatchcanMistakes(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestCatchCharts(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "cans.svg")
+	r := run("catchcan", "--svg", out, "--units", "us", csvFile(t, evenCans))
+	if r.code != cli.OK || !strings.Contains(r.err, "wrote "+out) {
+		t.Fatalf("%+v", r)
+	}
+	data, _ := os.ReadFile(out)
+	if !strings.Contains(string(data), "catch can test, CU 97.") || !strings.Contains(string(data), "radius, ft") || strings.Count(string(data), "<polyline") != 2 {
+		t.Errorf("%s", data)
+	}
+	pred := filepath.Join(dir, "predicted.svg")
+	if r := run("uniformity", "--svg", pred, machineFile(t, north)); r.code != cli.OK {
+		t.Fatalf("%+v", r)
+	}
+	data, _ = os.ReadFile(pred)
+	if !strings.Contains(string(data), "predicted catch, CU 9") {
+		t.Errorf("%s", data[:200])
+	}
+	if r := run("catchcan", "--svg", filepath.Join(dir, "no", "x.svg"), csvFile(t, evenCans)); r.code != cli.Failed {
+		t.Errorf("%+v", r)
+	}
+	if r := run("uniformity", "--svg", filepath.Join(dir, "no", "x.svg"), machineFile(t, north)); r.code != cli.Failed {
+		t.Errorf("%+v", r)
+	}
+}

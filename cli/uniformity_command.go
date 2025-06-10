@@ -23,6 +23,7 @@ func runUniformity(e env, args []string) error {
 	timer := fs.Float64("timer", 50, "the timer setting the depths are worked out at")
 	fromText := fs.String("from", "", "start the line of cans here; a tenth of the lateral if not given")
 	least := fs.Float64("least", 85, "the CU below which the package is a finding")
+	chart := fs.String("svg", "", "also draw the catch against radius, to this file")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -95,6 +96,11 @@ func runUniformity(e env, args []string) error {
 	}
 	if err := tw.Flush(); err != nil {
 		return err
+	}
+	if *chart != "" {
+		if err := catchChart(e, d, *chart, "predicted catch", cans, res); err != nil {
+			return err
+		}
 	}
 	if res.CU < *least {
 		fmt.Fprintf(w, "\nthe package should score below the %s%% it is held to\n", number(*least, 0))
