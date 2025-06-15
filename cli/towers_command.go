@@ -51,14 +51,18 @@ func runTowers(e env, args []string) error {
 		return usagef("%v", err)
 	}
 	w := table(e.stdout)
-	fmt.Fprintln(w, "\tradius\tcarries\ta wheel\tpatch\tground\ttrack a turn\tspeed\t")
+	track := "track a turn"
+	if f.Arc.Partial {
+		track = "track a pass"
+	}
+	fmt.Fprintf(w, "\tradius\tcarries\ta wheel\tpatch\tground\t%s\tspeed\t\n", track)
 	heavy := 0
 	for _, tw := range ts {
 		rating := towers.Rating(tw.Pressure)
 		if rating == "heavy" {
 			heavy++
 		}
-		fmt.Fprintf(w, "tower %d\t%s\t%s\t%s\t%s\t%s %s\t%s\t%s%%\t\n", tw.Number, d.length(tw.Radius), d.force(tw.Load), d.force(tw.PerWheel), d.patch(tw.Patch), d.pressure(tw.Pressure), rating, d.length(towers.Track(tw.Radius)), number(tw.Share*100, 0))
+		fmt.Fprintf(w, "tower %d\t%s\t%s\t%s\t%s\t%s %s\t%s\t%s%%\t\n", tw.Number, d.length(tw.Radius), d.force(tw.Load), d.force(tw.PerWheel), d.patch(tw.Patch), d.pressure(tw.Pressure), rating, d.length(towers.Track(tw.Radius)*f.Arc.Share()), number(tw.Share*100, 0))
 	}
 	if err := w.Flush(); err != nil {
 		return err

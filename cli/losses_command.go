@@ -73,7 +73,7 @@ func runLosses(e env, args []string) error {
 			all = append(all, losses.Nozzle{Bore: sp.Size.Bore, Pressure: sp.Nozzle, Flow: sp.Flow})
 		}
 	}
-	fmt.Fprintf(e.stdout, "%s C, %s%% humidity, wind %s\n\n", number(w.Temperature, 1), number(w.Humidity, 0), d.speedWind(w.Wind))
+	fmt.Fprintf(e.stdout, "%s, %s%% humidity, wind %s\n\n", d.temperature(w.Temperature), number(w.Humidity, 0), d.speedWind(w.Wind))
 	tw := table(e.stdout)
 	fmt.Fprintln(tw, "\tradius\tnozzle\tat nozzle\tlost\t")
 	towers := f.Machine.Towers()

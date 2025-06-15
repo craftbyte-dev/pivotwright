@@ -29,7 +29,7 @@ func TestLosses(t *testing.T) {
 	if r.code != cli.OK {
 		t.Fatalf("%+v", r)
 	}
-	if !strings.Contains(r.out, "30.0 C, 30% humidity, wind 8.9 mph") || strings.Count(r.out, "tower ") != 7 {
+	if !strings.Contains(r.out, "86 F, 30% humidity, wind 8.9 mph") || strings.Count(r.out, "tower ") != 7 {
 		t.Errorf("%s", r.out)
 	}
 	base := lostShare(t, r.out)
@@ -39,7 +39,7 @@ func TestLosses(t *testing.T) {
 		t.Errorf("calm %v, base %v, gale %v", calm, base, gale)
 	}
 	m := run("losses", "--units", "metric", path)
-	if !strings.Contains(m.out, "wind 4.0 m/s") || !strings.Contains(m.out, "L/s reaches the ground") {
+	if !strings.Contains(m.out, "30.0 C, 30% humidity, wind 4.0 m/s") || !strings.Contains(m.out, "L/s reaches the ground") {
 		t.Errorf("%s", m.out)
 	}
 }

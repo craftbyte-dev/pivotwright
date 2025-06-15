@@ -10,8 +10,11 @@ import (
 	"github.com/craftbyte-dev/pivotwright/application"
 	"github.com/craftbyte-dev/pivotwright/config"
 	"github.com/craftbyte-dev/pivotwright/design"
+	"github.com/craftbyte-dev/pivotwright/endgun"
 	"github.com/craftbyte-dev/pivotwright/hydraulics"
 	"github.com/craftbyte-dev/pivotwright/nozzle"
+	"github.com/craftbyte-dev/pivotwright/pattern"
+	"github.com/craftbyte-dev/pivotwright/uniformity"
 	"github.com/craftbyte-dev/pivotwright/units"
 )
 
@@ -96,10 +99,42 @@ func Check(f config.File) ([]Finding, error) {
 	if f.EndGun.Given && !f.Field.Given {
 		add(Note, "endGun", "without a field boundary the end gun is taken to run all the way round")
 	}
+	if f.EndGun.Given && f.Field.Given {
+		r, added := f.Machine.Length(), f.EndGun.Gun.Added()
+		arcs := endgun.Within(endgun.Arcs(f.Field.Boundary, f.Field.Pivot, r, added, f.EndGun.Cover), f.Arc.From, f.Arc.Sweep())
+		if in, out := endgun.Coverage(f.Field.Boundary, f.Field.Pivot, r, added, arcs); in+out > 0 && out/(in+out) > 0.25 {
+			add(Warning, "endGun.cover", "the end gun throws %s%% of its water past the boundary; raise the cover it needs to run", num(100*out/(in+out)))
+		}
+	}
+	if m := f.Supply.System.Main; f.Supply.Given && m.Length > 0 {
+		if v := (p.Flow + f.Spec.Conditions.EndFlow) / (math.Pi * m.Pipe * m.Pipe / 4); v > 1.5 {
+			add(Note, "supply.main.pipe", "water runs %s m/s in the main; a size up would save pumping", num(v))
+		}
+	}
 	if f.Season.Given && f.Speed > 0 {
 		app := application.Machine{Flow: p.Flow, Area: f.Watered(), LastTower: f.Machine.LastTower(), Speed: f.Speed, Sweep: f.Arc.Sweep()}
 		if f.Season.Depth < app.Least() {
 			add(Warning, "season.depth", "a pass cannot put on as little as %s mm; at full speed it puts on %s mm", num(f.Season.Depth*1000), num(app.Least()*1000))
+		}
+	}
+	var src []uniformity.Source
+	for _, sp := range p.Sprinklers {
+		if !sp.Plugged {
+			src = append(src, uniformity.Source{Radius: sp.Radius, Flow: sp.Flow})
+		}
+	}
+	if cans, err := uniformity.Predict(src, f.Landing.Device.Shape, throw, 86400, f.Machine.Length()/10, last.Radius, 1); err == nil {
+		if res, err := uniformity.Score(cans, 0); err == nil && res.CU < 85 {
+			add(Warning, "sprinkler", "the package should score a CU of %s%%; closer outlets or a wider throw would even it", num(res.CU))
+		}
+	}
+	if f.Landing.HasSoil && f.Season.Given {
+		l := f.Landing
+		pass, err := pattern.PassAt(l.Device.Shape, p.Flow/f.Machine.Area(), last.Radius, throw, f.Season.Depth)
+		if err == nil {
+			if res, err := l.Soil.Pass(pass.Rate, pass.Duration, l.Soil.Deficit(l.Wetness), l.Storage); err == nil && res.Share() > 0.1 {
+				add(Warning, "season.depth", "%s%% of a %s mm pass runs off at the end of the lateral", num(res.Share()*100), num(f.Season.Depth*1000))
+			}
 		}
 	}
 	if f.Landing.HasSoil && f.Landing.Storage > 0.03 {
