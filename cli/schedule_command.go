@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/craftbyte-dev/pivotwright/balance"
+	"github.com/craftbyte-dev/pivotwright/crop"
 	"github.com/craftbyte-dev/pivotwright/et"
 	"github.com/craftbyte-dev/pivotwright/schedule"
 	"github.com/craftbyte-dev/pivotwright/svg"
@@ -24,6 +25,7 @@ func runSchedule(e env, args []string) error {
 	override := unitsFlag(fs)
 	daily := fs.Bool("daily", false, "a line for every day rather than every week")
 	chart := fs.String("svg", "", "also draw the depletion through the days, to this file")
+	asJSON := fs.Bool("json", false, "write every day as JSON, in SI units")
 	files, err := manyFiles(fs, args)
 	if err != nil {
 		return err
@@ -76,6 +78,9 @@ func runSchedule(e env, args []string) error {
 	res, err := schedule.Simulate(field, pivot, first, days)
 	if err != nil {
 		return err
+	}
+	if *asJSON {
+		return scheduleJSON(e, recs, f.Season.Crop, res)
 	}
 	fmt.Fprintf(e.stdout, "%s planted %s on %s; %s a pass at %s%% timer, a turn in %s, up to %s h a day\n\n",
 		f.Season.Crop.Name, f.Season.Planted.Format("2 January"), f.Landing.Soil.Name, d.depth(pivot.Depth), number(timer, 0), hours(pivot.Turn), number(pivot.Hours, 0))
@@ -146,4 +151,28 @@ func depletionChart(e env, d display, out, crop string, res schedule.Result) err
 	}
 	c := svg.Chart{Title: crop + ": the root zone through the days", XLabel: "days", YLabel: unit, Series: []svg.Series{mean, worst, raw}}
 	return writeOut(e, out, c.Draw())
+}
+
+type dayJSON struct {
+	Date     string  `json:"date"`
+	Stage    string  `json:"stage"`
+	ET0      float64 `json:"et0_mm"`
+	Rain     float64 `json:"rain_mm"`
+	Ran      float64 `json:"ran_h"`
+	Mean     float64 `json:"mean_depletion_mm"`
+	Worst    float64 `json:"worst_depletion_mm"`
+	RAW      float64 `json:"readily_available_mm"`
+	Stressed int     `json:"sectors_short"`
+}
+
+func scheduleJSON(e env, recs []et.Record, c crop.Crop, res schedule.Result) error {
+	days := make([]dayJSON, len(res.Days))
+	for i, d := range res.Days {
+		days[i] = dayJSON{recs[i].Date.Format("2006-01-02"), c.Stage(d.Day), round(d.ET0*1000, 2), round(d.Rain*1000, 2), round(d.Ran, 2), round(d.Mean*1000, 2), round(d.Worst*1000, 2), round(d.RAW*1000, 2), d.Stressed}
+	}
+	err := writeJSON(e, map[string]any{"days": days, "turns": round(res.Turns, 3), "hours": round(res.Hours, 2), "gross_mm": round(res.Gross*1000, 2), "sector_days_short": res.Stressed})
+	if err == nil && res.Stressed > 0 {
+		return errFindings
+	}
+	return err
 }

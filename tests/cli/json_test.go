@@ -65,3 +65,51 @@ func TestFieldJSON(t *testing.T) {
 		t.Errorf("%+v", plain)
 	}
 }
+
+func TestRunoffJSON(t *testing.T) {
+	r := run("runoff", "--json", "--depth", "1 in", machineFile(t, onSoil(`{"texture": "clay loam"}`, "")))
+	if r.code != cli.Findings {
+		t.Fatalf("%+v", r)
+	}
+	var rows []struct {
+		Name   string  `json:"name"`
+		Peak   float64 `json:"peak_mm_h"`
+		Ponds  float64 `json:"ponds_min"`
+		Runoff float64 `json:"runoff_share"`
+	}
+	if err := json.Unmarshal([]byte(r.out), &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 8 || rows[7].Name != "last outlet" || rows[7].Peak <= rows[0].Peak || rows[7].Runoff <= rows[0].Runoff || rows[7].Ponds < 0 {
+		t.Errorf("%+v", rows)
+	}
+	sand := run("runoff", "--json", "--depth", "0.5 in", machineFile(t, onSoil(`{"texture": "sand"}`, "")))
+	if sand.code != cli.OK || !json.Valid([]byte(sand.out)) {
+		t.Errorf("%+v", sand)
+	}
+}
+
+func TestScheduleJSON(t *testing.T) {
+	r := run("schedule", "--json", seasonFile(t, maizeSeason+"}"), julyWeather)
+	if r.code != cli.OK {
+		t.Fatalf("%+v", r)
+	}
+	var doc struct {
+		Days []struct {
+			Date  string  `json:"date"`
+			Stage string  `json:"stage"`
+			ET0   float64 `json:"et0_mm"`
+		} `json:"days"`
+		Turns float64 `json:"turns"`
+	}
+	if err := json.Unmarshal([]byte(r.out), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Days) != 14 || doc.Days[0].Date != "2025-07-01" || doc.Days[0].Stage != "development" || doc.Days[0].ET0 < 4 || doc.Turns <= 0 {
+		t.Errorf("%+v", doc)
+	}
+	short := run("schedule", "--json", seasonOn(t, "sand", maizeSeason+`, "hours": 1}`), julyWeather)
+	if short.code != cli.Findings || !json.Valid([]byte(short.out)) {
+		t.Errorf("%+v", short)
+	}
+}

@@ -25,6 +25,7 @@ func runRunoff(e env, args []string) error {
 	want := fs.String("depth", "", "the gross depth a turn puts on, such as 1 in or 25 mm")
 	allow := fs.Float64("allow", 2, "percent of a pass that may run off before it is a finding")
 	chart := fs.String("svg", "", "also draw the pass at the last outlet against the soil, to this file")
+	asJSON := fs.Bool("json", false, "write the passes as JSON, in SI units")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -53,6 +54,9 @@ func runRunoff(e env, args []string) error {
 	}
 	capacity := p.Flow / f.Machine.Area()
 	deficit := l.Soil.Deficit(l.Wetness)
+	if *asJSON {
+		return runoffJSON(e, f.Machine.Towers(), p.Sprinklers[len(p.Sprinklers)-1].Radius, capacity, depth, deficit, l, *allow)
+	}
 	fmt.Fprintf(e.stdout, "%s of %s on %s, %s wetted, the soil %s of the way to saturated\n\n",
 		d.depth(depth), l.Device.Name, l.Soil.Name, d.length(l.Device.Throw), number(l.Wetness*100, 0)+"%")
 	w := table(e.stdout)
@@ -125,4 +129,47 @@ func runoffChart(e env, d display, out, name string, pass pattern.Pass, l config
 	}
 	c := svg.Chart{Title: title, XLabel: "minutes into the pass", YLabel: unit, Series: []svg.Series{landing, takes}}
 	return writeOut(e, out, c.Draw())
+}
+
+type passJSON struct {
+	Name    string  `json:"name"`
+	Radius  float64 `json:"radius_m"`
+	Average float64 `json:"average_mm_h"`
+	Peak    float64 `json:"peak_mm_h"`
+	Wet     float64 `json:"wet_min"`
+	Ponds   float64 `json:"ponds_min"` // -1 when it never ponds
+	Runoff  float64 `json:"runoff_share"`
+}
+
+func runoffJSON(e env, towers []float64, end, capacity, depth, deficit float64, l config.Landing, allow float64) error {
+	places := append(append([]float64(nil), towers...), end)
+	rows := make([]passJSON, 0, len(places))
+	worst := 0.0
+	for i, r := range places {
+		pass, err := pattern.PassAt(l.Device.Shape, capacity, r, l.Device.Throw, depth)
+		if err != nil {
+			return err
+		}
+		res, err := l.Soil.Pass(pass.Rate, pass.Duration, deficit, l.Storage)
+		if err != nil {
+			return err
+		}
+		name := fmt.Sprintf("tower %d", i+1)
+		if i == len(places)-1 {
+			name = "last outlet"
+		}
+		ponds := -1.0
+		if res.Ponding >= 0 {
+			ponds = round(res.Ponding/60, 2)
+		}
+		worst = math.Max(worst, res.Share())
+		rows = append(rows, passJSON{name, round(r, 2), round(units.In(pass.Average, units.Rate, "mm/h"), 2), round(units.In(pass.Peak, units.Rate, "mm/h"), 2), round(pass.Duration/60, 2), ponds, round(res.Share(), 4)})
+	}
+	if err := writeJSON(e, rows); err != nil {
+		return err
+	}
+	if worst*100 > allow {
+		return errFindings
+	}
+	return nil
 }
