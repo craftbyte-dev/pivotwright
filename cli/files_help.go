@@ -35,8 +35,10 @@ const filesHelp = `A machine file is JSON. Every quantity is a string with its u
                  "site": {"latitude": 41.2, "elevation": "1200 ft",
                           "windAt": "2 m"},
                  "depth": gross depth a pass, "hours": 24,
-                 "efficiency": 0.85, "sectors": 36}
+                 "efficiency": 0.85, "sectors": 36,
+                 "start": depletion on the weather's first day}
   supply        {"lift": "150 ft", "rise": "6 ft", "riser": "4 m",
+                 "pivotLoss": "3 psi" lost in the pivot's own fittings,
                  "main": {"length", "pipe", "friction", "fittings": 0.1},
                  "pump": {"shutoff", "flow", "head", "efficiency": 0.75},
                  "motor": 0.92, "price": a kWh}

@@ -61,10 +61,10 @@ func Schema() map[string]any {
 				"crop": map[string]any{"type": "string"}, "stages": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "minItems": 4, "maxItems": 4},
 				"planted": map[string]any{"type": "string", "format": "date"},
 				"site":    obj(map[string]any{"latitude": num("degrees, north positive"), "elevation": q("above sea level"), "windAt": q("anemometer height")}, "latitude"),
-				"depth":   q("gross depth a pass"), "hours": num("running hours a day"), "efficiency": num("share reaching the roots"), "sectors": map[string]any{"type": "integer"},
+				"depth":   q("gross depth a pass"), "start": q("depletion on the weather's first day"), "hours": num("running hours a day"), "efficiency": num("share reaching the roots"), "sectors": map[string]any{"type": "integer"},
 			}, "crop", "planted", "site", "depth"),
 			"supply": obj(map[string]any{
-				"lift": q("water to the pump"), "rise": q("pump to the pivot ground"), "riser": q("pivot ground to the lateral"),
+				"lift": q("water to the pump"), "rise": q("pump to the pivot ground"), "riser": q("pivot ground to the lateral"), "pivotLoss": q("lost in the pivot's fittings"),
 				"main":  obj(map[string]any{"length": q("main line length"), "pipe": q("main line bore"), "friction": friction, "fittings": num("minor losses as a share")}, "length", "pipe"),
 				"pump":  obj(map[string]any{"shutoff": q("head at no flow"), "flow": q("rated flow"), "head": q("rated head"), "efficiency": num("at the rated point")}, "shutoff", "flow", "head"),
 				"motor": num("motor efficiency"), "price": num("a kWh"),

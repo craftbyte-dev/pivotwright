@@ -54,6 +54,9 @@ func runPump(e env, args []string) error {
 	fmt.Fprintf(w, "total dynamic head at %s: %s\n", d.flow(s.Flow), d.head(s.TDH()))
 	fmt.Fprintf(w, "  pivot pressure %s, %s of head\n", d.pressure(s.Inlet), d.head(s.Inlet/hydraulics.Gamma))
 	fmt.Fprintf(w, "  riser %s, rise to the pivot %s, lift %s\n", d.head(s.Riser), d.head(s.Rise), d.head(s.Lift))
+	if s.Pivot > 0 {
+		fmt.Fprintf(w, "  pivot fittings %s\n", d.head(s.Pivot))
+	}
 	if s.Main.Length > 0 {
 		fmt.Fprintf(w, "  main line %s of %s bore: %s with fittings\n", d.length(s.Main.Length), d.bore(s.Main.Pipe), d.head(s.Main.Loss(s.Flow)))
 	}

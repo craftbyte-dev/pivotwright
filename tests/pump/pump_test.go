@@ -108,3 +108,16 @@ func TestOperatingRefuses(t *testing.T) {
 		t.Errorf("%+v %v", p, err)
 	}
 }
+
+// The pivot's own fittings lose head as the square of the flow through them.
+func TestPivotFittingsScale(t *testing.T) {
+	s := system(true)
+	s.Pivot = 2
+	bare := system(true)
+	if d := s.Head(0.05) - bare.Head(0.05); math.Abs(d-2) > 1e-12 {
+		t.Errorf("at the design flow %v", d)
+	}
+	if d := s.Head(0.025) - bare.Head(0.025); math.Abs(d-0.5) > 1e-12 {
+		t.Errorf("at half the flow %v", d)
+	}
+}

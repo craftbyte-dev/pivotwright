@@ -133,3 +133,23 @@ func TestScheduleChart(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+// A season started from a dry soil falls short sooner than one started full.
+func TestScheduleStartsDry(t *testing.T) {
+	full := run("schedule", "--json", seasonOn(t, "loamy sand", maizeSeason+`, "hours": 6}`), julyWeather)
+	dry := run("schedule", "--json", seasonOn(t, "loamy sand", maizeSeason+`, "hours": 6, "start": "2 in"}`), julyWeather)
+	if !strings.Contains(full.out, `"sector_days_short"`) || !strings.Contains(dry.out, `"sector_days_short"`) {
+		t.Fatalf("%+v %+v", full, dry)
+	}
+	short := func(out string) int {
+		i := strings.Index(out, `"sector_days_short": `)
+		n, _ := strconv.Atoi(strings.TrimRight(strings.Fields(out[i+len(`"sector_days_short": `):])[0], ","))
+		return n
+	}
+	if short(dry.out) <= short(full.out) {
+		t.Errorf("dry start %d short sector days, full start %d", short(dry.out), short(full.out))
+	}
+	if r := run("schedule", seasonFile(t, maizeSeason+`, "start": "30 in"}`), julyWeather); r.code != cli.Failed || !strings.Contains(r.err, "season.start") {
+		t.Errorf("%+v", r)
+	}
+}

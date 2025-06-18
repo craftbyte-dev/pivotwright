@@ -22,6 +22,8 @@ type Season struct {
 	Hours      float64 // hours a day the machine may run
 	Efficiency float64 // share of the gross depth reaching the roots
 	Sectors    int
+	// Start is the depletion of the root zone on the weather file's first day.
+	Start float64
 }
 
 type rawSite struct {
@@ -39,6 +41,7 @@ type rawSeason struct {
 	Hours      *float64 `json:"hours"`
 	Efficiency *float64 `json:"efficiency"`
 	Sectors    int      `json:"sectors"`
+	Start      string   `json:"start"`
 }
 
 func season(r *rawSeason) (Season, error) {
@@ -99,6 +102,12 @@ func season(r *rawSeason) (Season, error) {
 			return s, fmt.Errorf("season.efficiency: %g is not a share", *r.Efficiency)
 		}
 		s.Efficiency = *r.Efficiency
+	}
+	if s.Start, err = quantity("season.start", r.Start, units.Depth, false); err != nil {
+		return s, err
+	}
+	if s.Start > 0.5 {
+		return s, fmt.Errorf("season.start: %s is more water than a root zone holds", r.Start)
 	}
 	if r.Sectors != 0 {
 		if r.Sectors < 4 || r.Sectors > 720 {

@@ -70,7 +70,7 @@ func runSchedule(e env, args []string) error {
 			days[i].Rain = r.Rain
 		}
 	}
-	field := balance.Field{Crop: f.Season.Crop, Available: f.Landing.Soil.Available}
+	field := balance.Field{Crop: f.Season.Crop, Available: f.Landing.Soil.Available, Start: f.Season.Start}
 	pivot := schedule.Pivot{
 		Turn: app.Turn(timer), Depth: f.Season.Depth, Efficiency: f.Season.Efficiency,
 		Hours: f.Season.Hours, Sectors: f.Season.Sectors, Wiper: f.Arc.Partial,

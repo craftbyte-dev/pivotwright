@@ -37,6 +37,9 @@ type System struct {
 	Lift  float64 // from the water surface to the pump outlet, m
 	Rise  float64 // ground at the pivot point above the pump outlet, m
 	Riser float64 // pivot point ground to the lateral, m
+	// Pivot is the head lost in the pivot's own elbow, swivel and riser fittings at the
+	// design flow, m; it grows as the square of the flow.
+	Pivot float64
 	Main  Main
 	Flow  float64 // design flow, m3/s
 	Inlet float64 // pivot pressure at the lateral for the design flow, Pa
@@ -56,7 +59,11 @@ func (s System) Head(q float64) float64 {
 	if !s.Holds && s.Flow > 0 {
 		pivot *= (q / s.Flow) * (q / s.Flow)
 	}
-	return s.Static() + s.Main.Loss(q) + pivot
+	fittings := 0.0
+	if s.Flow > 0 {
+		fittings = s.Pivot * (q / s.Flow) * (q / s.Flow)
+	}
+	return s.Static() + s.Main.Loss(q) + fittings + pivot
 }
 
 // Curve is a pump's head against its flow, as a parabola through its shutoff head and its

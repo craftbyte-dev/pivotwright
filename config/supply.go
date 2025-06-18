@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/craftbyte-dev/pivotwright/hydraulics"
 	"github.com/craftbyte-dev/pivotwright/pump"
 	"github.com/craftbyte-dev/pivotwright/units"
 )
@@ -35,6 +36,7 @@ type rawSupply struct {
 	Lift  string   `json:"lift"`
 	Rise  string   `json:"rise"`
 	Riser string   `json:"riser"`
+	Pivot string   `json:"pivotLoss"`
 	Main  *rawMain `json:"main"`
 	Pump  *rawPump `json:"pump"`
 	Motor float64  `json:"motor"`
@@ -61,6 +63,16 @@ func supply(r *rawSupply) (Supply, error) {
 		if s.System.Riser, err = quantity("supply.riser", r.Riser, units.Length, true); err != nil {
 			return s, err
 		}
+	}
+	if r.Pivot != "" {
+		loss, err := quantity("supply.pivotLoss", r.Pivot, units.Pressure, true)
+		if err != nil {
+			return s, err
+		}
+		if loss > 100e3 {
+			return s, fmt.Errorf("supply.pivotLoss: %s is more than fittings lose", r.Pivot)
+		}
+		s.System.Pivot = loss / hydraulics.Gamma
 	}
 	if m := r.Main; m != nil {
 		main := &s.System.Main

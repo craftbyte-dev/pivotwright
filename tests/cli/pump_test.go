@@ -108,3 +108,19 @@ func TestPumpMistakes(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestPivotFittings(t *testing.T) {
+	with := strings.Replace(wellSupply, `"riser": "14 ft",`, `"riser": "14 ft", "pivotLoss": "3 psi",`, 1)
+	r := run("pump", machineFile(t, withSupply(with)))
+	base := run("pump", machineFile(t, withSupply(wellSupply)))
+	// 3 psi of fittings is 6.9 ft more head: 270.4 becomes 277.3
+	if !strings.Contains(r.out, "pivot fittings 6.9 ft") || !strings.Contains(r.out, "total dynamic head at 799.6 gpm: 277.3 ft") || !strings.Contains(base.out, ": 270.4 ft") {
+		t.Errorf("%s\n%s", r.out, base.out)
+	}
+	for loss, want := range map[string]string{`"x"`: "supply.pivotLoss", `"30 bar"`: "more than fittings lose"} {
+		bad := strings.Replace(wellSupply, `"riser": "14 ft",`, `"riser": "14 ft", "pivotLoss": `+loss+`,`, 1)
+		if r := run("pump", machineFile(t, withSupply(bad))); r.code != cli.Failed || !strings.Contains(r.err, want) {
+			t.Errorf("%s: %+v", want, r)
+		}
+	}
+}
