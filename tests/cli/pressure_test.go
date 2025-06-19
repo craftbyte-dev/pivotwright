@@ -168,3 +168,12 @@ func TestPressureAroundMetric(t *testing.T) {
 		t.Errorf("%s", h.out)
 	}
 }
+
+// Joints at the towers cost pressure, so the package asks more of the pivot.
+func TestJointsRaiseThePivotPressure(t *testing.T) {
+	plain := run("package", machineFile(t, north))
+	joints := run("package", machineFile(t, strings.Replace(north, `"drop": "8 ft"`, `"drop": "8 ft", "friction": {"joints": 1}`, 1)))
+	if joints.code != cli.OK || pivotPressure(t, joints.out) <= pivotPressure(t, plain.out) {
+		t.Errorf("%s against %s", pivotPressure(t, joints.out), pivotPressure(t, plain.out))
+	}
+}

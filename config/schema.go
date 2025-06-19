@@ -25,6 +25,7 @@ func Schema() map[string]any {
 		"formula":   map[string]any{"enum": []string{"hazen-williams", "darcy-weisbach"}},
 		"c":         num("Hazen-Williams roughness coefficient"),
 		"roughness": q("Darcy-Weisbach absolute roughness"),
+		"joints":    num("minor loss coefficient of each tower's joint"),
 	})
 	point := obj(map[string]any{"at": q("radius"), "height": q("height of the ground")}, "at", "height")
 	return map[string]any{

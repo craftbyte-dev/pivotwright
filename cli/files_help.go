@@ -18,7 +18,8 @@ const filesHelp = `A machine file is JSON. Every quantity is a string with its u
   regulator     regulator setting; leave out for an open package
   drop          how far the nozzles hang below the pipe (0)
   friction      {"formula": "hazen-williams", "c": 130} or
-                {"formula": "darcy-weisbach", "roughness": "0.15 mm"}
+                {"formula": "darcy-weisbach", "roughness": "0.15 mm"},
+                either with "joints": the loss coefficient of each tower's joint
   catalog       nozzle catalog: "plain", #3 to #50 in half sizes
   speed         the last tower's full speed, or instead
   drive         {"motor": 1740 or "hz": 60, "centre": 40, "wheel": 52,

@@ -88,6 +88,25 @@ type Conditions struct {
 	// Elevation is the height of the ground at radius r above the ground at the pivot
 	// point, where the lateral is standing; nil for level ground.
 	Elevation func(r float64) float64
+	// Joint is the minor loss coefficient of the flexible joint and hose at each tower,
+	// so a tower costs Joint v^2 / 2g of head; 0 leaves them out.
+	Joint float64
+}
+
+// jointLoss is the head lost at the towers between radii a and b carrying flow q.
+func jointLoss(m machine.Machine, k, q, a, b float64) float64 {
+	if k == 0 {
+		return 0
+	}
+	h := 0.0
+	for _, t := range m.Towers() {
+		if t > a && t <= b {
+			d := pipeAt(m, t-1e-9)
+			v := 4 * q / (math.Pi * d * d)
+			h += k * v * v / (2 * 9.80665)
+		}
+	}
+	return h
 }
 
 func (c Conditions) rise(r float64) float64 {
@@ -116,7 +135,7 @@ func Lateral(m machine.Machine, outlets []machine.Outlet, q []float64, inlet flo
 	points := make([]Point, len(outlets))
 	head, r := 0.0, 0.0
 	for i, o := range outlets {
-		head += loss(m, c.Friction, carried, r, o.Radius)
+		head += loss(m, c.Friction, carried, r, o.Radius) + jointLoss(m, c.Joint, carried, r, o.Radius)
 		z := c.rise(o.Radius)
 		points[i] = Point{Outlet: o.Number, Radius: o.Radius, Flow: carried, Loss: head, Rise: z, Pressure: inlet - (head+z)*Gamma}
 		carried -= q[i]

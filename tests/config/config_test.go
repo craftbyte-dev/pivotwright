@@ -160,3 +160,13 @@ func FuzzParse(f *testing.F) {
 		}
 	})
 }
+
+func TestJoints(t *testing.T) {
+	f, err := config.Parse([]byte(strings.Replace(north, `"drop": "8 ft"`, `"drop": "8 ft", "friction": {"c": 135, "joints": 0.4}`, 1)))
+	if err != nil || f.Spec.Conditions.Joint != 0.4 {
+		t.Errorf("%v %v", f.Spec.Conditions.Joint, err)
+	}
+	if _, err := config.Parse([]byte(strings.Replace(north, `"drop": "8 ft"`, `"drop": "8 ft", "friction": {"joints": 9}`, 1))); err == nil || !strings.Contains(err.Error(), "friction.joints: 9") {
+		t.Errorf("%v", err)
+	}
+}

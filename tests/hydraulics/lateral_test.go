@@ -128,3 +128,30 @@ func TestLateralRefuses(t *testing.T) {
 		t.Error("a lateral was worked out with no friction formula")
 	}
 }
+
+// Each tower's joint costs k v^2 / 2g at the flow it carries.
+func TestJointLosses(t *testing.T) {
+	m := uniform(0.1617)
+	outs := m.Outlets()
+	q := flowsFor(outs, 0.05, m.Area())
+	hw := hydraulics.HazenWilliams{C: 130}
+	plain, _ := hydraulics.Lateral(m, outs, q, 400000, hydraulics.Conditions{Friction: hw})
+	joints, _ := hydraulics.Lateral(m, outs, q, 400000, hydraulics.Conditions{Friction: hw, Joint: 0.5})
+	// work the joints out by hand from the flow left at each tower
+	want := 0.0
+	for _, tr := range m.Towers()[:6] {
+		left := 0.05 * (1 - tr*tr/(m.Length()*m.Length()))
+		v := left / (math.Pi * 0.1617 * 0.1617 / 4)
+		want += 0.5 * v * v / (2 * 9.80665)
+	}
+	last := len(outs) - 1
+	got := joints[last].Loss - plain[last].Loss
+	// the flow at a tower is the flow past the last outlet before it, a little more
+	// than the even share leaves
+	if math.Abs(got-want)/want > 0.05 {
+		t.Errorf("joints cost %v m, by hand %v m", got, want)
+	}
+	if joints[0].Loss != plain[0].Loss {
+		t.Error("a joint before the first tower")
+	}
+}

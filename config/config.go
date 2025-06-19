@@ -56,6 +56,7 @@ type rawFriction struct {
 	Formula   string  `json:"formula"`
 	C         float64 `json:"c"`
 	Roughness string  `json:"roughness"`
+	Joints    float64 `json:"joints"`
 }
 
 type raw struct {
@@ -266,8 +267,16 @@ func spec(f *File, r raw) error {
 	if s.Catalog, err = catalog(r.Catalog); err != nil {
 		return err
 	}
-	s.Conditions.Friction, err = friction(r.Friction)
-	return err
+	if s.Conditions.Friction, err = friction(r.Friction); err != nil {
+		return err
+	}
+	if r.Friction != nil {
+		if r.Friction.Joints < 0 || r.Friction.Joints > 5 {
+			return fmt.Errorf("friction.joints: %g is not a joint's loss coefficient", r.Friction.Joints)
+		}
+		s.Conditions.Joint = r.Friction.Joints
+	}
+	return nil
 }
 
 func friction(r *rawFriction) (hydraulics.Friction, error) {
