@@ -6,6 +6,7 @@ import (
 
 	"github.com/craftbyte-dev/pivotwright/et"
 	"github.com/craftbyte-dev/pivotwright/losses"
+	"github.com/craftbyte-dev/pivotwright/pattern"
 )
 
 func TestDeficit(t *testing.T) {
@@ -69,5 +70,31 @@ func TestWeatherValidate(t *testing.T) {
 	}
 	if err := (losses.Weather{Temperature: 20, Humidity: 50, Wind: 3}).Validate(); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestDeviceHeight(t *testing.T) {
+	w := losses.Weather{Temperature: 30, Humidity: 30, Wind: 4}
+	full := losses.Trimmer(0.004, 1e5, w)
+	if losses.For("impact sprinkler", 0.004, 1e5, w) != full {
+		t.Error("an impact sprinkler is what the nomograph is for")
+	}
+	if got := losses.For("spray plate", 0.004, 1e5, w); math.Abs(got-full/2) > 1e-15 {
+		t.Errorf("spray %v of %v", got, full)
+	}
+	if got := losses.For("LEPA bubbler", 0.004, 1e5, w); got >= losses.For("rotator", 0.004, 1e5, w) {
+		t.Errorf("a bubbler lost %v", got)
+	}
+	if losses.For("hand line", 0.004, 1e5, w) != full {
+		t.Error("an unknown device is taken at the nomograph's figure")
+	}
+}
+
+// Every kind of sprinkler a machine file can name has a height factor.
+func TestEveryDeviceHasAHeight(t *testing.T) {
+	for name, d := range pattern.Devices {
+		if _, ok := losses.Height[d.Name]; !ok {
+			t.Errorf("%s (%s) has no height factor", name, d.Name)
+		}
 	}
 }

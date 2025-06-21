@@ -75,3 +75,22 @@ func Weighted(nozzles []Nozzle, w Weather) float64 {
 	}
 	return lost / q
 }
+
+// Height is the share of the nomograph's loss a device sees for how high it throws
+// from: the nomograph was drawn for sprinklers on risers well above the crop, and drops
+// hung under a pivot throw from much lower.
+var Height = map[string]float64{
+	"impact sprinkler": 1.0,
+	"rotator":          0.6,
+	"spray plate":      0.5,
+	"LEPA bubbler":     0.1,
+}
+
+// For is the loss of a nozzle on a named device, scaled for the height it throws from.
+func For(device string, d, p float64, w Weather) float64 {
+	k, ok := Height[device]
+	if !ok {
+		k = 1
+	}
+	return k * Trimmer(d, p, w)
+}

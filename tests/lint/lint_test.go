@@ -73,6 +73,7 @@ func TestSlips(t *testing.T) {
 		{`"drop": "8 ft"`, `"drop": "8 ft", "soil": {"texture": "loam"}, "season": {"crop": "maize", "planted": "2025-05-01", "site": {"latitude": 41}, "depth": "0.1 in"}`, "season.depth", lint.Warning},
 		{`"drop": "8 ft"`, `"drop": "8 ft", "soil": {"texture": "loam", "storage": "2 in"}`, "soil.storage", lint.Note},
 		{`"drop": "8 ft"`, `"drop": "8 ft", "sprinkler": {"type": "lepa"}`, "sprinkler", lint.Warning},
+		{`"drop": "8 ft"`, `"drop": "8 ft", "sprinkler": {"type": "impact"}`, "sprinkler", lint.Note},
 		{`"drop": "8 ft"`, `"drop": "8 ft", "supply": {"lift": "100 ft", "main": {"length": "2000 ft", "pipe": "6 in"}}`, "supply.main.pipe", lint.Note},
 		{`"drop": "8 ft"`, `"drop": "8 ft", "soil": {"texture": "clay"}, "season": {"crop": "maize", "planted": "2025-05-01", "site": {"latitude": 41}, "depth": "1 in"}`, "season.depth", lint.Warning},
 	}

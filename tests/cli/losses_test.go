@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,7 +30,7 @@ func TestLosses(t *testing.T) {
 	if r.code != cli.OK {
 		t.Fatalf("%+v", r)
 	}
-	if !strings.Contains(r.out, "86 F, 30% humidity, wind 8.9 mph") || strings.Count(r.out, "tower ") != 7 {
+	if !strings.Contains(r.out, "86 F, 30% humidity, wind 8.9 mph; spray plate, 50% of the nomograph's loss") || strings.Count(r.out, "tower ") != 7 {
 		t.Errorf("%s", r.out)
 	}
 	base := lostShare(t, r.out)
@@ -62,5 +63,15 @@ func TestLossesMistakes(t *testing.T) {
 	}
 	if r := run("losses", "/no/file.json"); r.code != cli.Failed {
 		t.Errorf("%+v", r)
+	}
+}
+
+// A bubbler at the ground loses a tenth of what a spray hung at the same pressure does.
+func TestLossesByDevice(t *testing.T) {
+	spray := lostShare(t, run("losses", machineFile(t, north)).out)
+	lepa := lostShare(t, run("losses", machineFile(t, strings.Replace(north, `"drop": "8 ft"`, `"drop": "8 ft", "sprinkler": {"type": "lepa"}`, 1))).out)
+	impact := lostShare(t, run("losses", machineFile(t, strings.Replace(north, `"drop": "8 ft"`, `"drop": "8 ft", "sprinkler": {"type": "impact"}`, 1))).out)
+	if !(lepa < spray && spray < impact) || math.Abs(lepa/spray-0.2) > 0.02 {
+		t.Errorf("lepa %v, spray %v, impact %v", lepa, spray, impact)
 	}
 }

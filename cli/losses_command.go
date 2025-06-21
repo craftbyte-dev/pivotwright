@@ -73,7 +73,12 @@ func runLosses(e env, args []string) error {
 			all = append(all, losses.Nozzle{Bore: sp.Size.Bore, Pressure: sp.Nozzle, Flow: sp.Flow})
 		}
 	}
-	fmt.Fprintf(e.stdout, "%s, %s%% humidity, wind %s\n\n", d.temperature(w.Temperature), number(w.Humidity, 0), d.speedWind(w.Wind))
+	device := f.Landing.Device.Name
+	height, ok := losses.Height[device]
+	if !ok {
+		height = 1
+	}
+	fmt.Fprintf(e.stdout, "%s, %s%% humidity, wind %s; %s, %s of the nomograph's loss for the height it throws from\n\n", d.temperature(w.Temperature), number(w.Humidity, 0), d.speedWind(w.Wind), device, number(height*100, 0)+"%")
 	tw := table(e.stdout)
 	fmt.Fprintln(tw, "\tradius\tnozzle\tat nozzle\tlost\t")
 	towers := f.Machine.Towers()
@@ -82,14 +87,14 @@ func runLosses(e env, args []string) error {
 		if next >= len(towers) || sp.Plugged || sp.Radius < towers[next]-sp.Width() {
 			continue
 		}
-		loss := losses.Trimmer(sp.Size.Bore, sp.Nozzle, w)
+		loss := losses.For(device, sp.Size.Bore, sp.Nozzle, w)
 		fmt.Fprintf(tw, "tower %d\t%s\t%s\t%s\t%s%%\t\n", next+1, d.length(sp.Radius), sp.Size, d.pressure(sp.Nozzle), number(loss*100, 1))
 		next++
 	}
 	if err := tw.Flush(); err != nil {
 		return err
 	}
-	share := losses.Weighted(all, w)
+	share := losses.Weighted(all, w) * height
 	fmt.Fprintf(e.stdout, "\nacross the package %s%% of the water is lost; of %s through the nozzles %s reaches the ground\n",
 		number(share*100, 1), d.flow(p.Flow), d.flow(p.Flow*(1-share)))
 	return nil

@@ -41,6 +41,7 @@ var terms = map[string]string{
 	"Green-Ampt":     "The infiltration model used: a wetting front pulled down by the suction ahead of it, so the soil takes water fast at first and slows to its conductivity.",
 	"wiper":          "A machine on part of a circle that runs to the end of its arc, reverses and runs back.",
 	"Hazen-Williams": "A pipe friction formula with a roughness coefficient C: about 130 for galvanised pivot pipe.",
+	"drift":          "Water lost to wind drift and evaporation between the nozzle and the ground, by Trimmer's fit to the Frost and Schwalen nomograph, scaled down for drops hung low under the pivot.",
 	"ppm":            "Parts per million by mass: how strong the mix is in the water when a product is injected.",
 	"sector":         "A slice of the field the season is worked out in, each with its own water balance, since a turn takes hours or days.",
 }
