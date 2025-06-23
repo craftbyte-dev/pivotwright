@@ -118,16 +118,8 @@ func Check(f config.File) ([]Finding, error) {
 			add(Warning, "season.depth", "a pass cannot put on as little as %s mm; at full speed it puts on %s mm", num(f.Season.Depth*1000), num(app.Least()*1000))
 		}
 	}
-	var src []uniformity.Source
-	for _, sp := range p.Sprinklers {
-		if !sp.Plugged {
-			src = append(src, uniformity.Source{Radius: sp.Radius, Flow: sp.Flow})
-		}
-	}
-	if cans, err := uniformity.Predict(src, f.Landing.Device.Shape, throw, 86400, f.Machine.Length()/10, last.Radius, 1); err == nil {
-		if res, err := uniformity.Score(cans, 0); err == nil && res.CU < 85 {
-			add(Warning, "sprinkler", "the package should score a CU of %s%%; closer outlets or a wider throw would even it", num(res.CU))
-		}
+	if _, res, err := uniformity.Package(p, f.Machine.Length(), f.Landing.Device, uniformity.Line{}); err == nil && res.CU < 85 {
+		add(Warning, "sprinkler", "the package should score a CU of %s%%; closer outlets or a wider throw would even it", num(res.CU))
 	}
 	if f.Landing.HasSoil && f.Season.Given {
 		l := f.Landing

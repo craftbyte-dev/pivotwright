@@ -45,12 +45,6 @@ func runUniformity(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	var src []uniformity.Source
-	for _, sp := range p.Sprinklers {
-		if !sp.Plugged {
-			src = append(src, uniformity.Source{Radius: sp.Radius, Flow: sp.Flow})
-		}
-	}
 	// without a speed the depths are shown for a turn of a day; the scores are the same
 	turn := 86400.0
 	if f.Speed > 0 {
@@ -60,11 +54,7 @@ func runUniformity(e env, args []string) error {
 	end := p.Sprinklers[len(p.Sprinklers)-1].Radius
 	step := d.pick("1", "3")
 	stepLen, _ := units.Parse(step+d.pick(" m", " ft"), units.Length)
-	cans, err := uniformity.Predict(src, l.Device.Shape, l.Device.Throw, turn, from, end, stepLen)
-	if err != nil {
-		return err
-	}
-	res, err := uniformity.Score(cans, 0)
+	cans, res, err := uniformity.Package(p, f.Machine.Length(), l.Device, uniformity.Line{From: from, Step: stepLen, Turn: turn})
 	if err != nil {
 		return err
 	}

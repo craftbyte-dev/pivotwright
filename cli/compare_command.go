@@ -42,7 +42,6 @@ func summarise(path string, f config.File) (summary, error) {
 	if f.EndGun.Given {
 		s.endGun = f.EndGun.Gun.Flow()
 	}
-	var src []uniformity.Source
 	lo, hi := math.Inf(1), 0.0
 	for _, sp := range p.Sprinklers {
 		if sp.Plugged {
@@ -56,14 +55,11 @@ func summarise(path string, f config.File) (summary, error) {
 		if sp.Size.Number > hi {
 			hi, s.largest = sp.Size.Number, sp.Size.String()
 		}
-		src = append(src, uniformity.Source{Radius: sp.Radius, Flow: sp.Flow})
 	}
 	l := f.Landing
 	end := p.Sprinklers[len(p.Sprinklers)-1].Radius
-	if cans, err := uniformity.Predict(src, l.Device.Shape, l.Device.Throw, 86400, s.length/10, end, 1); err == nil {
-		if res, err := uniformity.Score(cans, 0); err == nil {
-			s.cu = res.CU
-		}
+	if _, res, err := uniformity.Package(p, s.length, l.Device, uniformity.Line{}); err == nil {
+		s.cu = res.CU
 	}
 	s.peak = pattern.Average(p.Flow/f.Machine.Area(), end, l.Device.Throw) * l.Device.Shape.PeakRatio()
 	return s, nil

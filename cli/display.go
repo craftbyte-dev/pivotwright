@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/craftbyte-dev/pivotwright/config"
+	"github.com/craftbyte-dev/pivotwright/design"
 	"github.com/craftbyte-dev/pivotwright/units"
 )
 
@@ -72,6 +73,17 @@ func number(v float64, decimals int) string {
 		s = strings.TrimPrefix(s, "-")
 	}
 	return s
+}
+
+// designed reads a machine file, applies a --units override and designs its package,
+// which most commands start from.
+func designed(path, override string) (config.File, display, design.Package, error) {
+	f, d, err := load(path, override)
+	if err != nil {
+		return f, d, design.Package{}, err
+	}
+	p, err := design.Design(f.Machine, f.Spec)
+	return f, d, p, err
 }
 
 // table lines up columns to the right, as every report's tables are.

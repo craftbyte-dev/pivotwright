@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/craftbyte-dev/pivotwright/design"
 	"github.com/craftbyte-dev/pivotwright/units"
 )
 
@@ -40,11 +39,7 @@ func runFlowtest(e env, args []string) error {
 	if !(*tolerance > 0 && *tolerance < 50) {
 		return usagef("--tolerance takes a percentage, not %g", *tolerance)
 	}
-	f, d, err := load(path, *override)
-	if err != nil {
-		return err
-	}
-	p, err := design.Design(f.Machine, f.Spec)
+	f, d, p, err := designed(path, *override)
 	if err != nil {
 		return err
 	}

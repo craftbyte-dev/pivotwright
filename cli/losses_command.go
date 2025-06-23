@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/craftbyte-dev/pivotwright/design"
 	"github.com/craftbyte-dev/pivotwright/losses"
 	"github.com/craftbyte-dev/pivotwright/units"
 )
@@ -59,11 +58,7 @@ func runLosses(e env, args []string) error {
 	if err := w.Validate(); err != nil {
 		return usagef("%v", err)
 	}
-	f, d, err := load(path, *override)
-	if err != nil {
-		return err
-	}
-	p, err := design.Design(f.Machine, f.Spec)
+	f, d, p, err := designed(path, *override)
 	if err != nil {
 		return err
 	}

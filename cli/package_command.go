@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/craftbyte-dev/pivotwright/design"
 	"github.com/craftbyte-dev/pivotwright/units"
 )
 
@@ -36,11 +35,7 @@ func runPackage(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	f, d, err := load(path, *override)
-	if err != nil {
-		return err
-	}
-	p, err := design.Design(f.Machine, f.Spec)
+	f, d, p, err := designed(path, *override)
 	if err != nil {
 		return err
 	}

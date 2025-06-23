@@ -4,6 +4,10 @@ import (
 	"math"
 	"testing"
 
+	"github.com/craftbyte-dev/pivotwright/design"
+	"github.com/craftbyte-dev/pivotwright/hydraulics"
+	"github.com/craftbyte-dev/pivotwright/machine"
+	"github.com/craftbyte-dev/pivotwright/nozzle"
 	"github.com/craftbyte-dev/pivotwright/pattern"
 	"github.com/craftbyte-dev/pivotwright/uniformity"
 )
@@ -81,5 +85,43 @@ func TestPredictRefuses(t *testing.T) {
 		if _, err := uniformity.Predict(src, pattern.Elliptical, args[0], args[1], args[2], args[3], args[4]); err == nil {
 			t.Errorf("%v was taken", args)
 		}
+	}
+}
+
+func TestPackagePrediction(t *testing.T) {
+	m := machine.Machine{}
+	for i := 0; i < 5; i++ {
+		m.Spans = append(m.Spans, machine.Span{Length: 50, Pipe: 0.16, Spacing: 2.5})
+	}
+	p, err := design.Design(m, design.Spec{Flow: 0.03, End: 170e3, Regulator: 100e3, Catalog: nozzle.Plain,
+		Conditions: hydraulics.Conditions{Friction: hydraulics.HazenWilliams{C: 130}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := uniformity.Sources(p)
+	plugged := 0
+	for _, sp := range p.Sprinklers {
+		if sp.Plugged {
+			plugged++
+		}
+	}
+	if len(src)+plugged != len(p.Sprinklers) || len(src) == 0 {
+		t.Errorf("%d sources, %d plugged of %d", len(src), plugged, len(p.Sprinklers))
+	}
+	cans, res, err := uniformity.Package(p, m.Length(), pattern.Devices["rotator"], uniformity.Line{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the cans start a tenth of the way out, a metre apart, to the last outlet
+	if cans[0].Radius != 25 || cans[1].Radius-cans[0].Radius != 1 || res.CU < 90 {
+		t.Errorf("first can %v, CU %v", cans[0].Radius, res.CU)
+	}
+	// the turn sets the depths, not the scores
+	_, slow, _ := uniformity.Package(p, m.Length(), pattern.Devices["rotator"], uniformity.Line{Turn: 2 * 86400})
+	if math.Abs(slow.CU-res.CU) > 1e-9 || math.Abs(slow.Mean-2*res.Mean) > 1e-12 {
+		t.Errorf("%+v against %+v", slow, res)
+	}
+	if _, _, err := uniformity.Package(p, m.Length(), pattern.Device{Shape: pattern.Elliptical}, uniformity.Line{}); err == nil {
+		t.Error("a device with no throw was predicted")
 	}
 }
