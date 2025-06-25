@@ -14,7 +14,7 @@ func TestReportOfAPlainMachine(t *testing.T) {
 	if r.code != cli.OK {
 		t.Fatalf("%+v", r)
 	}
-	for _, want := range []string{"# North quarter", "Worked out by pivotwright", "## The machine", "## Sprinkler package", "## Pressure along the lateral", "## Predicted uniformity", "## Towers"} {
+	for _, want := range []string{"# North quarter", "Worked out by pivotwright", "## The machine", "## Sprinkler package", "## Pressure along the lateral", "## Predicted uniformity", "## Towers", "## Regulator settings", "## Sensitivity", "## Slips", "nothing found"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -24,7 +24,7 @@ func TestReportOfAPlainMachine(t *testing.T) {
 			t.Errorf("%q without the file asking for it", absent)
 		}
 	}
-	if strings.Count(r.out, "```") != 10 {
+	if strings.Count(r.out, "```") != 16 {
 		t.Errorf("%d fences", strings.Count(r.out, "```"))
 	}
 }
@@ -55,5 +55,39 @@ func TestReportMistakes(t *testing.T) {
 	unnamed := run("report", machineFile(t, with("name", `""`)))
 	if !strings.HasPrefix(unnamed.out, "# Machine report") {
 		t.Errorf("%q", unnamed.out[:40])
+	}
+}
+
+func TestReportOnly(t *testing.T) {
+	r := run("report", "--only", "package, lint", machineFile(t, north))
+	if r.code != cli.OK || !strings.Contains(r.out, "## Sprinkler package") || !strings.Contains(r.out, "## Slips") || strings.Contains(r.out, "## The machine") || strings.Count(r.out, "## ") != 2 {
+		t.Errorf("%+v", r)
+	}
+	if r := run("report", "--only", "weather", machineFile(t, north)); r.code != cli.Usage || !strings.Contains(r.err, `no section "weather"`) {
+		t.Errorf("%+v", r)
+	}
+	// a slip the lint finds makes the report a finding
+	slip := run("report", "--only", "lint", machineFile(t, with("regulator", `"25 psi"`)))
+	if slip.code != cli.Findings || !strings.Contains(slip.out, "- Slips: see above") {
+		t.Errorf("%+v", slip)
+	}
+	// an open package has no regulator section
+	open := run("report", machineFile(t, strings.Replace(north, `"regulator": "15 psi",`, "", 1)))
+	if strings.Contains(open.out, "## Regulator settings") {
+		t.Error("regulator settings for an open package")
+	}
+}
+
+func TestReportSummary(t *testing.T) {
+	r := run("report", "--only", "info", machineFile(t, north))
+	for _, want := range []string{"| | |\n|---|---|\n", "| length | 1342.0 ft |", "| flow | 799.6 gpm, 6.16 gpm/ac |", "| pivot pressure | 36.9 psi for 25.0 psi at the end |", "| predicted CU | 95.9% |",
+		"| nozzles | 149, #5 to #39.5, 1 plugged |"} {
+		if !strings.Contains(r.out, want) {
+			t.Errorf("missing %q in\n%s", want, r.out)
+		}
+	}
+	m := run("report", "--only", "info", "--units", "metric", machineFile(t, north))
+	if !strings.Contains(m.out, "| length | 409.0 m |") {
+		t.Errorf("%s", m.out)
 	}
 }

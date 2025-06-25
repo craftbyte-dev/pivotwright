@@ -15,7 +15,7 @@ import (
 func init() {
 	register("report", command{
 		summary: "a design report in Markdown, every check the file allows",
-		usage:   "pivotwright report [--depth D] [--out FILE] [--units metric|us] <machine.json>",
+		usage:   "pivotwright report [--depth D] [--only info,package,...] [--out FILE] [--units metric|us] <machine.json>",
 		run:     runReport,
 	})
 }
@@ -41,6 +41,9 @@ func sections(depth string) []section {
 		{"The field", "field", nil, func(f config.File) bool { return f.Field.Given }},
 		{"Towers", "towers", nil, always},
 		{"Pump", "pump", nil, func(f config.File) bool { return f.Supply.Given }},
+		{"Regulator settings", "regulators", nil, func(f config.File) bool { return f.Spec.Regulator > 0 }},
+		{"Sensitivity", "sensitivity", nil, always},
+		{"Slips", "lint", nil, always},
 	}
 }
 
@@ -49,6 +52,7 @@ func runReport(e env, args []string) error {
 	override := unitsFlag(fs)
 	depth := fs.String("depth", "", "the depth a turn puts on for the runoff check; the season's, or 1 in")
 	out := fs.String("out", "", "write the report to this file rather than to the screen")
+	only := fs.String("only", "", "the sections to include, by command name, comma separated")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -70,15 +74,45 @@ func runReport(e env, args []string) error {
 	}
 	fmt.Fprintf(&b, "# %s\n\n", name)
 	fmt.Fprintf(&b, "Worked out by pivotwright %s on %s.\n", version.Number, time.Now().UTC().Format("2 January 2006"))
+	if sum, err := summarise(path, f); err == nil {
+		fmt.Fprintf(&b, "\n| | |\n|---|---|\n")
+		for _, row := range [][2]string{
+			{"length", d.length(sum.length)},
+			{"watered", d.area(sum.area)},
+			{"flow", d.flow(sum.flow) + ", " + d.capacity(sum.flow/sum.area)},
+			{"pivot pressure", d.pressure(sum.inlet) + " for " + d.pressure(sum.end) + " at the end"},
+			{"nozzles", fmt.Sprintf("%d, %s to %s, %d plugged", sum.nozzles, sum.smallest, sum.largest, sum.plugged)},
+			{"predicted CU", number(sum.cu, 1) + "%"},
+			{"peak rate at the end", d.rate(sum.peak)},
+		} {
+			fmt.Fprintf(&b, "| %s | %s |\n", row[0], row[1])
+		}
+	}
+	want := map[string]bool{}
+	for _, name := range strings.Split(*only, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			want[name] = true
+		}
+	}
+	all := sections(*depth)
+	for name := range want {
+		known := false
+		for _, s := range all {
+			known = known || s.cmd == name
+		}
+		if !known {
+			return usagef("--only: no section %q", name)
+		}
+	}
 	findings := []string{}
-	for _, s := range sections(*depth) {
-		if !s.when(f) {
+	for _, s := range all {
+		if !s.when(f) || len(want) > 0 && !want[s.cmd] {
 			continue
 		}
 		var buf bytes.Buffer
 		sub := env{stdin: e.stdin, stdout: &buf, stderr: io.Discard}
 		argv := append(append([]string{}, s.args...), path)
-		if *override != "" {
+		if *override != "" && s.cmd != "lint" {
 			argv = append([]string{"--units", *override}, argv...)
 		}
 		err := commands[s.cmd].run(sub, argv)
