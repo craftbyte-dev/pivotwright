@@ -115,6 +115,9 @@ func help(e env, rest []string) int {
 		return Usage
 	}
 	fmt.Fprintf(e.stdout, "%s\n\nusage: %s\n", c.summary, c.usage)
+	if ex, ok := examples[rest[0]]; ok {
+		fmt.Fprintf(e.stdout, "example: %s\n", ex)
+	}
 	if opts := optionsOf(rest[0]); len(opts) > 0 {
 		fmt.Fprintln(e.stdout, "\noptions:")
 		for _, f := range opts {
