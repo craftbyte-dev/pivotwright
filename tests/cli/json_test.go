@@ -3,6 +3,7 @@ package cli_test
 import (
 	"encoding/json"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/craftbyte-dev/pivotwright/cli"
@@ -111,5 +112,48 @@ func TestScheduleJSON(t *testing.T) {
 	short := run("schedule", "--json", seasonOn(t, "sand", maizeSeason+`, "hours": 1}`), julyWeather)
 	if short.code != cli.Findings || !json.Valid([]byte(short.out)) {
 		t.Errorf("%+v", short)
+	}
+}
+
+func TestInfoJSON(t *testing.T) {
+	r := run("info", "--json", machineFile(t, partCircle))
+	if r.code != cli.OK {
+		t.Fatalf("%+v", r)
+	}
+	var doc struct {
+		Spans   int       `json:"spans"`
+		Length  float64   `json:"length_m"`
+		Towers  []float64 `json:"towers_m"`
+		Outlets int       `json:"outlets"`
+		Watered float64   `json:"watered_ha"`
+		Arc     float64   `json:"arc_deg"`
+		Turn    float64   `json:"turn_h"`
+	}
+	if err := json.Unmarshal([]byte(r.out), &doc); err != nil {
+		t.Fatal(err)
+	}
+	// 1342 ft is 409.04 m; three quarters of the circle is 39.43 ha, a pass 11.0 h
+	if doc.Spans != 7 || math.Abs(doc.Length-409.042) > 0.001 || len(doc.Towers) != 7 || doc.Arc != 270 || math.Abs(doc.Watered-39.43) > 0.01 || math.Abs(doc.Turn-11.0) > 0.05 {
+		t.Errorf("%+v", doc)
+	}
+	plain := run("info", "--json", machineFile(t, north))
+	if strings.Contains(plain.out, "turn_h") {
+		t.Errorf("a turn without a speed: %s", plain.out)
+	}
+}
+
+func TestTowersJSON(t *testing.T) {
+	r := run("towers", "--json", machineFile(t, north))
+	var rows []struct {
+		Tower  int     `json:"tower"`
+		Load   float64 `json:"load_kN"`
+		Rating string  `json:"rating"`
+		Share  float64 `json:"speed_share"`
+	}
+	if r.code != cli.OK || json.Unmarshal([]byte(r.out), &rows) != nil || len(rows) != 7 || rows[6].Share != 1 || rows[0].Rating != "moderate" {
+		t.Errorf("%+v %+v", r, rows)
+	}
+	if hard := run("towers", "--json", "--inflation", "35 psi", machineFile(t, north)); hard.code != cli.Findings || !json.Valid([]byte(hard.out)) {
+		t.Errorf("%+v", hard)
 	}
 }

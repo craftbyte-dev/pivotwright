@@ -10,7 +10,7 @@ import (
 func init() {
 	register("towers", command{
 		summary: "what each tower carries and how hard its wheels press on the ground",
-		usage:   "pivotwright towers [--inflation P] [--wheels N] [--units metric|us] <machine.json>",
+		usage:   "pivotwright towers [--inflation P] [--wheels N] [--json] [--units metric|us] <machine.json>",
 		run:     runTowers,
 	})
 }
@@ -34,6 +34,7 @@ func runTowers(e env, args []string) error {
 	override := unitsFlag(fs)
 	inflation := fs.String("inflation", "22 psi", "the tyres' inflation pressure")
 	wheels := fs.Int("wheels", 2, "wheels on each tower")
+	asJSON := fs.Bool("json", false, "write the towers as JSON, in SI units")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -49,6 +50,29 @@ func runTowers(e env, args []string) error {
 	ts, err := towers.Loads(f.Machine, towers.Tyres{Wheels: *wheels, Inflation: p})
 	if err != nil {
 		return usagef("%v", err)
+	}
+	if *asJSON {
+		type towerJSON struct {
+			Tower    int     `json:"tower"`
+			Radius   float64 `json:"radius_m"`
+			Load     float64 `json:"load_kN"`
+			Wheel    float64 `json:"wheel_kN"`
+			Patch    float64 `json:"patch_cm2"`
+			Pressure float64 `json:"ground_kPa"`
+			Rating   string  `json:"rating"`
+			Track    float64 `json:"track_m"`
+			Share    float64 `json:"speed_share"`
+		}
+		rows := make([]towerJSON, len(ts))
+		heavy := false
+		for i, tw := range ts {
+			rows[i] = towerJSON{tw.Number, round(tw.Radius, 3), round(tw.Load/1000, 2), round(tw.PerWheel/1000, 2), round(tw.Patch*1e4, 1), round(tw.Pressure/1000, 1), towers.Rating(tw.Pressure), round(towers.Track(tw.Radius)*f.Arc.Share(), 2), round(tw.Share, 4)}
+			heavy = heavy || rows[i].Rating == "heavy"
+		}
+		if err := writeJSON(e, rows); err != nil || !heavy {
+			return err
+		}
+		return errFindings
 	}
 	w := table(e.stdout)
 	track := "track a turn"

@@ -11,7 +11,7 @@ import (
 func init() {
 	register("info", command{
 		summary: "the machine: spans, towers, length, area and outlets",
-		usage:   "pivotwright info [--units metric|us] <machine.json>",
+		usage:   "pivotwright info [--json] [--units metric|us] <machine.json>",
 		run:     runInfo,
 	})
 }
@@ -19,6 +19,7 @@ func init() {
 func runInfo(e env, args []string) error {
 	fs := flags("info")
 	override := unitsFlag(fs)
+	asJSON := fs.Bool("json", false, "write the machine as JSON, in SI units")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -28,6 +29,22 @@ func runInfo(e env, args []string) error {
 		return err
 	}
 	m := f.Machine
+	if *asJSON {
+		towers := make([]float64, 0, len(m.Spans))
+		for _, r := range m.Towers() {
+			towers = append(towers, round(r, 3))
+		}
+		doc := map[string]any{
+			"name": f.Name, "spans": len(m.Spans), "overhang_m": round(m.Overhang.Length, 3), "length_m": round(m.Length(), 3),
+			"towers_m": towers, "outlets": len(m.Outlets()), "watered_ha": round(f.Watered()/1e4, 3),
+			"flow_L_s": round(f.Spec.Flow*1000, 3), "arc_deg": round(f.Arc.Sweep(), 1),
+		}
+		if f.Speed > 0 {
+			doc["speed_m_min"] = round(f.Speed*60, 3)
+			doc["turn_h"] = round(f.Arc.Share()*2*math.Pi*m.LastTower()/f.Speed/3600, 2)
+		}
+		return writeJSON(e, doc)
+	}
 	name := f.Name
 	if name == "" {
 		name = "(unnamed machine)"
