@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -56,5 +57,30 @@ func TestDepthNeedsASpeed(t *testing.T) {
 	}
 	if r := run("depth", machineFile(t, strings.Replace(withSpeed, "800 gpm", "90000 gpm", 1))); r.code != cli.Failed {
 		t.Errorf("%+v", r)
+	}
+}
+
+func TestDepthNet(t *testing.T) {
+	path := machineFile(t, withSpeed)
+	calm := run("depth", "--net", "--wind", "1 m/s", "--humidity", "70", "--temperature", "20 C", path)
+	hot := run("depth", "--net", "--wind", "8 m/s", "--humidity", "15", "--temperature", "100 F", path)
+	if calm.code != cli.OK || !strings.Contains(calm.out, "reaches the ground") || !strings.Contains(calm.out, "is lost to drift and evaporation in that weather") {
+		t.Fatalf("%+v", calm)
+	}
+	lost := func(out string) float64 {
+		i := strings.Index(out, "% is lost")
+		f := strings.Fields(out[:i])
+		v, _ := strconv.ParseFloat(f[len(f)-1], 64)
+		return v
+	}
+	if !(lost(calm.out) < lost(hot.out)) || lost(calm.out) <= 0 {
+		t.Errorf("calm %v hot %v", lost(calm.out), lost(hot.out))
+	}
+	// without --net the chart is as before
+	if plain := run("depth", path); strings.Contains(plain.out, "reaches the ground") {
+		t.Error("a net column without --net")
+	}
+	if bad := run("depth", "--net", "--wind", "gale", path); bad.code != cli.Usage {
+		t.Errorf("%+v", bad)
 	}
 }

@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"flag"
 	"fmt"
 	"strconv"
 	"strings"
 
+	"github.com/craftbyte-dev/pivotwright/config"
+	"github.com/craftbyte-dev/pivotwright/design"
 	"github.com/craftbyte-dev/pivotwright/losses"
 	"github.com/craftbyte-dev/pivotwright/units"
 )
@@ -40,23 +43,14 @@ func temperature(text string) (float64, error) {
 func runLosses(e env, args []string) error {
 	fs := flags("losses")
 	override := unitsFlag(fs)
-	temp := fs.String("temperature", "30 C", "air temperature, in C or F")
-	rh := fs.Float64("humidity", 30, "relative humidity, percent")
-	wind := fs.String("wind", "4 m/s", "wind speed, such as 4 m/s or 10 mph")
+	wf := addWeatherFlags(fs)
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
-	var w losses.Weather
-	if w.Temperature, err = temperature(*temp); err != nil {
-		return usagef("--temperature: %v", err)
-	}
-	w.Humidity = *rh
-	if w.Wind, err = units.Parse(*wind, units.Speed); err != nil {
-		return usagef("--wind: %v", err)
-	}
-	if err := w.Validate(); err != nil {
-		return usagef("%v", err)
+	w, err := wf.weather()
+	if err != nil {
+		return err
 	}
 	f, d, p, err := designed(path, *override)
 	if err != nil {
@@ -100,4 +94,50 @@ func (d display) speedWind(v float64) string {
 		return units.Format(v, units.Speed, "mph", 1)
 	}
 	return units.Format(v, units.Speed, "m/s", 1)
+}
+
+// weatherFlags are the options that give the air a pass is made in.
+type weatherFlags struct {
+	temp, wind *string
+	rh         *float64
+}
+
+func addWeatherFlags(fs *flag.FlagSet) weatherFlags {
+	return weatherFlags{
+		temp: fs.String("temperature", "30 C", "air temperature, in C or F"),
+		rh:   fs.Float64("humidity", 30, "relative humidity, percent"),
+		wind: fs.String("wind", "4 m/s", "wind speed, such as 4 m/s or 10 mph"),
+	}
+}
+
+func (wf weatherFlags) weather() (losses.Weather, error) {
+	var w losses.Weather
+	var err error
+	if w.Temperature, err = temperature(*wf.temp); err != nil {
+		return w, usagef("--temperature: %v", err)
+	}
+	w.Humidity = *wf.rh
+	if w.Wind, err = units.Parse(*wf.wind, units.Speed); err != nil {
+		return w, usagef("--wind: %v", err)
+	}
+	if err := w.Validate(); err != nil {
+		return w, usagef("%v", err)
+	}
+	return w, nil
+}
+
+// packageLoss is the share of a package's water lost in the weather, each nozzle scaled
+// for the height its device throws from.
+func packageLoss(f config.File, p design.Package, w losses.Weather) float64 {
+	var lost, flow float64
+	for _, sp := range p.Sprinklers {
+		if !sp.Plugged {
+			lost += sp.Flow * losses.For(f.Landing.Device.Name, sp.Size.Bore, sp.Nozzle, w)
+			flow += sp.Flow
+		}
+	}
+	if flow == 0 {
+		return 0
+	}
+	return lost / flow
 }

@@ -16,7 +16,7 @@ func TestBashCompletion(t *testing.T) {
 	if r.code != cli.OK || !strings.Contains(r.out, "complete -o filenames -F _pivotwright pivotwright") {
 		t.Fatalf("%+v", r)
 	}
-	for _, want := range []string{"package)", "schedule)", `"--depth --units"`, "--allow", "--svg"} {
+	for _, want := range []string{"package)", "schedule)", `depth) opts="--depth --humidity --net --temperature --units --wind"`, "--allow", "--svg"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("missing %q", want)
 		}

@@ -12,7 +12,7 @@ import (
 func init() {
 	register("depth", command{
 		summary: "the timer chart: hours a turn and depth put on at each setting",
-		usage:   "pivotwright depth [--depth D] [--units metric|us] <machine.json>",
+		usage:   "pivotwright depth [--depth D] [--net [--temperature T] [--humidity RH] [--wind U]] [--units metric|us] <machine.json>",
 		run:     runDepth,
 	})
 }
@@ -33,6 +33,8 @@ func runDepth(e env, args []string) error {
 	fs := flags("depth")
 	override := unitsFlag(fs)
 	want := fs.String("depth", "", "the gross depth wanted in one turn, such as 1 in or 20 mm")
+	net := fs.Bool("net", false, "add what reaches the ground after drift and evaporation in the weather given")
+	wf := addWeatherFlags(fs)
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -47,9 +49,17 @@ func runDepth(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	app, _, err := applicationOf(f)
+	app, p, err := applicationOf(f)
 	if err != nil {
 		return err
+	}
+	lost := 0.0
+	if *net {
+		w, err := wf.weather()
+		if err != nil {
+			return err
+		}
+		lost = packageLoss(f, p, w)
 	}
 	if *want != "" {
 		timer, err := app.TimerFor(depth)
@@ -68,13 +78,24 @@ func runDepth(e env, args []string) error {
 	if f.Arc.Partial {
 		turn = "pass"
 	}
-	fmt.Fprintf(w, "timer\t%s\tdepth\t\n", turn)
+	if *net {
+		fmt.Fprintf(w, "timer\t%s\tdepth\treaches the ground\t\n", turn)
+	} else {
+		fmt.Fprintf(w, "timer\t%s\tdepth\t\n", turn)
+	}
 	for _, r := range rows {
+		if *net {
+			fmt.Fprintf(w, "%s%%\t%s\t%s\t%s\t\n", number(r.Timer, 0), hours(r.Turn), d.depth(r.Depth), d.depth(r.Depth*(1-lost)))
+			continue
+		}
 		fmt.Fprintf(w, "%s%%\t%s\t%s\t\n", number(r.Timer, 0), hours(r.Turn), d.depth(r.Depth))
 	}
 	if err := w.Flush(); err != nil {
 		return err
 	}
 	fmt.Fprintf(e.stdout, "\n%s through the nozzles; running all day puts on %s\n", d.flow(app.Flow), d.depth(app.Daily()))
+	if *net {
+		fmt.Fprintf(e.stdout, "%s%% is lost to drift and evaporation in that weather\n", number(lost*100, 1))
+	}
 	return nil
 }
