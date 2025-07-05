@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -61,5 +62,29 @@ func TestETMistakes(t *testing.T) {
 	}
 	if r := run("et", "--lat", "40", csvFile(t, "date,tmax (K)\n2025-07-01,300\n")); r.code != cli.Failed || !strings.Contains(r.err, "weather") && !strings.Contains(r.err, "tmax") {
 		t.Errorf("%+v", r)
+	}
+}
+
+func TestETJSON(t *testing.T) {
+	r := run("et", "--json", "--lat", "41.2", julyWeather)
+	if r.code != cli.OK {
+		t.Fatalf("%+v", r)
+	}
+	var days []struct {
+		Date      string   `json:"date"`
+		ET0       float64  `json:"et0_mm"`
+		Estimated bool     `json:"radiation_estimated"`
+		Rain      *float64 `json:"rain_mm"`
+	}
+	if err := json.Unmarshal([]byte(r.out), &days); err != nil {
+		t.Fatal(err)
+	}
+	// the storm on the 9th brought 0.85 in, 21.6 mm, and the day's ET0 fell with it
+	if len(days) != 14 || days[8].Date != "2025-07-09" || days[8].Rain == nil || *days[8].Rain != 21.59 || days[0].Rain != nil || days[8].ET0 >= days[7].ET0 || days[0].Estimated {
+		t.Errorf("%+v", days)
+	}
+	bad := run("et", "--json", "--lat", "40", csvFile(t, "date,tmax (C)\n2025-07-01,30\n"))
+	if bad.code != cli.Failed {
+		t.Errorf("%+v", bad)
 	}
 }

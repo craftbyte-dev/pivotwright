@@ -66,6 +66,7 @@ func runET(e env, args []string) error {
 	fs := flags("et")
 	override := unitsFlag(fs)
 	sf := addSiteFlags(fs)
+	asJSON := fs.Bool("json", false, "write every day as JSON, in SI units")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -81,6 +82,9 @@ func runET(e env, args []string) error {
 	recs, err := readWeather(path)
 	if err != nil {
 		return err
+	}
+	if *asJSON {
+		return etJSON(e, site, recs)
 	}
 	w := table(e.stdout)
 	fmt.Fprintln(w, "date\ttmax\ttmin\tradiation\tET0\train\t")
@@ -128,4 +132,28 @@ func runET(e env, args []string) error {
 		fmt.Fprintf(e.stdout, "* radiation estimated from the temperature spread on %s\n", count(estimated, "day"))
 	}
 	return nil
+}
+
+type etDayJSON struct {
+	Date      string   `json:"date"`
+	ET0       float64  `json:"et0_mm"`
+	Radiation float64  `json:"radiation_MJ_m2"`
+	Estimated bool     `json:"radiation_estimated"`
+	Rain      *float64 `json:"rain_mm,omitempty"`
+}
+
+func etJSON(e env, site et.Site, recs []et.Record) error {
+	days := make([]etDayJSON, len(recs))
+	for i, r := range recs {
+		res, err := et.PenmanMonteith(site, r.Day)
+		if err != nil {
+			return fmt.Errorf("%s: %v", r.Date.Format("2006-01-02"), err)
+		}
+		days[i] = etDayJSON{Date: r.Date.Format("2006-01-02"), ET0: round(res.ET0, 2), Radiation: round(res.Rs, 2), Estimated: res.Estimated}
+		if !math.IsNaN(r.Rain) {
+			mm := round(r.Rain*1000, 2)
+			days[i].Rain = &mm
+		}
+	}
+	return writeJSON(e, days)
 }

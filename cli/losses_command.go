@@ -56,12 +56,6 @@ func runLosses(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	var all []losses.Nozzle
-	for _, sp := range p.Sprinklers {
-		if !sp.Plugged {
-			all = append(all, losses.Nozzle{Bore: sp.Size.Bore, Pressure: sp.Nozzle, Flow: sp.Flow})
-		}
-	}
 	device := f.Landing.Device.Name
 	height, ok := losses.Height[device]
 	if !ok {
@@ -83,7 +77,7 @@ func runLosses(e env, args []string) error {
 	if err := tw.Flush(); err != nil {
 		return err
 	}
-	share := losses.Weighted(all, w) * height
+	share := packageLoss(f, p, w)
 	fmt.Fprintf(e.stdout, "\nacross the package %s%% of the water is lost; of %s through the nozzles %s reaches the ground\n",
 		number(share*100, 1), d.flow(p.Flow), d.flow(p.Flow*(1-share)))
 	return nil
@@ -126,18 +120,13 @@ func (wf weatherFlags) weather() (losses.Weather, error) {
 	return w, nil
 }
 
-// packageLoss is the share of a package's water lost in the weather, each nozzle scaled
-// for the height its device throws from.
+// packageLoss is the share of a package's water lost in the weather.
 func packageLoss(f config.File, p design.Package, w losses.Weather) float64 {
-	var lost, flow float64
+	var all []losses.Nozzle
 	for _, sp := range p.Sprinklers {
 		if !sp.Plugged {
-			lost += sp.Flow * losses.For(f.Landing.Device.Name, sp.Size.Bore, sp.Nozzle, w)
-			flow += sp.Flow
+			all = append(all, losses.Nozzle{Bore: sp.Size.Bore, Pressure: sp.Nozzle, Flow: sp.Flow})
 		}
 	}
-	if flow == 0 {
-		return 0
-	}
-	return lost / flow
+	return losses.Package(f.Landing.Device.Name, all, w)
 }

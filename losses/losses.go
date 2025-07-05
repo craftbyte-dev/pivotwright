@@ -94,3 +94,13 @@ func For(device string, d, p float64, w Weather) float64 {
 	}
 	return k * Trimmer(d, p, w)
 }
+
+// Package is the share of a package's water lost, each nozzle weighted by its flow and
+// scaled for the height its device throws from.
+func Package(device string, nozzles []Nozzle, w Weather) float64 {
+	k, ok := Height[device]
+	if !ok {
+		k = 1
+	}
+	return k * Weighted(nozzles, w)
+}

@@ -98,3 +98,14 @@ func TestEveryDeviceHasAHeight(t *testing.T) {
 		}
 	}
 }
+
+func TestPackageLoss(t *testing.T) {
+	w := losses.Weather{Temperature: 30, Humidity: 30, Wind: 4}
+	ns := []losses.Nozzle{{Bore: 0.003, Pressure: 1e5, Flow: 1}, {Bore: 0.006, Pressure: 1e5, Flow: 2}}
+	if got, want := losses.Package("rotator", ns, w), 0.6*losses.Weighted(ns, w); math.Abs(got-want) > 1e-15 {
+		t.Errorf("%v %v", got, want)
+	}
+	if losses.Package("garden hose", ns, w) != losses.Weighted(ns, w) {
+		t.Error("an unknown device")
+	}
+}

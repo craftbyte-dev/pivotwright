@@ -133,15 +133,8 @@ func Check(f config.File) ([]Finding, error) {
 	// in a hot dry wind, 35 C, 20 percent humidity and 6 m/s, fine nozzles at high
 	// pressure lose a share worth knowing about
 	hot := losses.Weather{Temperature: 35, Humidity: 20, Wind: 6}
-	var lost, flow float64
-	for _, sp := range p.Sprinklers {
-		if !sp.Plugged {
-			lost += sp.Flow * losses.For(f.Landing.Device.Name, sp.Size.Bore, sp.Nozzle, hot)
-			flow += sp.Flow
-		}
-	}
-	if flow > 0 && lost/flow > 0.3 {
-		add(Note, "sprinkler", "on a hot windy day the package loses %s%% of its water to drift and evaporation", num(100*lost/flow))
+	if lost := losses.Package(f.Landing.Device.Name, nozzles(p), hot); lost > 0.3 {
+		add(Note, "sprinkler", "on a hot windy day the package loses %s%% of its water to drift and evaporation", num(100*lost))
 	}
 	if f.Landing.HasSoil && f.Landing.Storage > 0.03 {
 		add(Note, "soil.storage", "%s mm of surface storage takes basin tillage or dammer diking", num(f.Landing.Storage*1000))
@@ -166,4 +159,15 @@ func Worst(fs []Finding) (Level, bool) {
 		}
 	}
 	return worst, any
+}
+
+// nozzles are a package's working nozzles as the loss estimate takes them.
+func nozzles(p design.Package) []losses.Nozzle {
+	var out []losses.Nozzle
+	for _, sp := range p.Sprinklers {
+		if !sp.Plugged {
+			out = append(out, losses.Nozzle{Bore: sp.Size.Bore, Pressure: sp.Nozzle, Flow: sp.Flow})
+		}
+	}
+	return out
 }
