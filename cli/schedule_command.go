@@ -23,6 +23,7 @@ func init() {
 func runSchedule(e env, args []string) error {
 	fs := flags("schedule")
 	override := unitsFlag(fs)
+	win := addWindow(fs)
 	daily := fs.Bool("daily", false, "a line for every day rather than every week")
 	chart := fs.String("svg", "", "also draw the depletion through the days, to this file")
 	asJSON := fs.Bool("json", false, "write every day as JSON, in SI units")
@@ -51,7 +52,7 @@ func runSchedule(e env, args []string) error {
 	if err != nil {
 		return fmt.Errorf("season.depth: %v", err)
 	}
-	recs, err := readWeather(files[1])
+	recs, err := win.read(files[1])
 	if err != nil {
 		return err
 	}

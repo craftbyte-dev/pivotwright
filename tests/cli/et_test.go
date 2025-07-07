@@ -88,3 +88,30 @@ func TestETJSON(t *testing.T) {
 		t.Errorf("%+v", bad)
 	}
 }
+
+func TestWeatherWindow(t *testing.T) {
+	r := run("et", "--lat", "41.2", "--from", "2025-07-05", "--to", "2025-07-08", julyWeather)
+	if r.code != cli.OK || !strings.Contains(r.out, "over 4 days") || strings.Contains(r.out, "2025-07-04") || strings.Contains(r.out, "2025-07-09") {
+		t.Errorf("%+v", r)
+	}
+	if r := run("et", "--lat", "41.2", "--from", "2025-07-10", julyWeather); !strings.Contains(r.out, "over 5 days") {
+		t.Errorf("%s", r.out)
+	}
+	need := run("need", "--to", "2025-07-08", seasonFile(t, maizeSeason+"}"), julyWeather)
+	if need.code != cli.OK || strings.Contains(need.out, "mid season") {
+		t.Errorf("the crop reached mid season before 9 July: %+v", need)
+	}
+	sched := run("schedule", "--daily", "--from", "2025-07-08", seasonFile(t, maizeSeason+"}"), julyWeather)
+	if sched.code != cli.OK || strings.Count(sched.out, "2025-07-") != 7 {
+		t.Errorf("%+v", sched)
+	}
+	if r := run("et", "--lat", "41.2", "--from", "2025-08-01", julyWeather); r.code != cli.Failed || !strings.Contains(r.err, "has no days from 2025-08-01 to its end") {
+		t.Errorf("%+v", r)
+	}
+	if r := run("et", "--lat", "41.2", "--to", "July", julyWeather); r.code != cli.Usage {
+		t.Errorf("%+v", r)
+	}
+	if r := run("need", "--from", "soon", seasonFile(t, maizeSeason+"}"), julyWeather); r.code != cli.Usage {
+		t.Errorf("%+v", r)
+	}
+}

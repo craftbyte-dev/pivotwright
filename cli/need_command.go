@@ -25,6 +25,7 @@ type stageSum struct {
 func runNeed(e env, args []string) error {
 	fs := flags("need")
 	override := unitsFlag(fs)
+	win := addWindow(fs)
 	adjust := fs.Bool("adjust", false, "correct the mid and late coefficients for the weather's wind and dryness")
 	files, err := manyFiles(fs, args)
 	if err != nil {
@@ -40,7 +41,7 @@ func runNeed(e env, args []string) error {
 	if !f.Season.Given {
 		return missing("season", "with the crop and its planting")
 	}
-	recs, err := readWeather(files[1])
+	recs, err := win.read(files[1])
 	if err != nil {
 		return err
 	}

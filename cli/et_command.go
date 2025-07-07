@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"flag"
 	"fmt"
 	"math"
 	"os"
+	"time"
 
 	"github.com/craftbyte-dev/pivotwright/et"
 	"github.com/craftbyte-dev/pivotwright/units"
@@ -15,6 +17,60 @@ func init() {
 		usage:   "pivotwright et --lat DEG [--elevation Z] [--wind-at H] [--units metric|us] <weather.csv>",
 		run:     runET,
 	})
+}
+
+// window are the --from and --to options that keep part of a weather file.
+type window struct{ from, to *string }
+
+func addWindow(fs *flag.FlagSet) window {
+	return window{
+		from: fs.String("from", "", "start on this day of the weather file, such as 2025-07-01"),
+		to:   fs.String("to", "", "end on this day of the weather file"),
+	}
+}
+
+// read reads a weather file and keeps the days from --from to --to.
+func (w window) read(path string) ([]et.Record, error) {
+	recs, err := readWeather(path)
+	if err != nil {
+		return nil, err
+	}
+	bound := func(name, text string) (time.Time, bool, error) {
+		if text == "" {
+			return time.Time{}, false, nil
+		}
+		t, err := time.Parse("2006-01-02", text)
+		if err != nil {
+			return t, false, usagef("--%s: %q is not a date such as 2025-07-01", name, text)
+		}
+		return t, true, nil
+	}
+	from, hasFrom, err := bound("from", *w.from)
+	if err != nil {
+		return nil, err
+	}
+	to, hasTo, err := bound("to", *w.to)
+	if err != nil {
+		return nil, err
+	}
+	var out []et.Record
+	for _, r := range recs {
+		if hasFrom && r.Date.Before(from) || hasTo && r.Date.After(to) {
+			continue
+		}
+		out = append(out, r)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s has no days from %s to %s", path, or(*w.from, "its start"), or(*w.to, "its end"))
+	}
+	return out, nil
+}
+
+func or(s, otherwise string) string {
+	if s == "" {
+		return otherwise
+	}
+	return s
 }
 
 // readWeather opens and reads a weather file.
@@ -67,6 +123,7 @@ func runET(e env, args []string) error {
 	override := unitsFlag(fs)
 	sf := addSiteFlags(fs)
 	asJSON := fs.Bool("json", false, "write every day as JSON, in SI units")
+	win := addWindow(fs)
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -79,7 +136,7 @@ func runET(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	recs, err := readWeather(path)
+	recs, err := win.read(path)
 	if err != nil {
 		return err
 	}
