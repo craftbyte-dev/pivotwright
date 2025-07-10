@@ -108,3 +108,22 @@ func TestHelpFiles(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestHelpTopics(t *testing.T) {
+	u := run("help", "units")
+	if u.code != cli.OK || !strings.Contains(u.out, "pressure  bar, ft head, kpa, m head, mh2o, mpa, pa, psi") || strings.Count(u.out, "\n") != 9 {
+		t.Errorf("%+v", u)
+	}
+	c := run("help", "crops")
+	if c.code != cli.OK || strings.Count(c.out, "\n") != 11 || !strings.Contains(c.out, "sugar beet") || !strings.Contains(c.out, "30 40 50 30") {
+		t.Errorf("%+v", c)
+	}
+	s := run("help", "soils")
+	lines := strings.Split(strings.TrimSpace(s.out), "\n")
+	if s.code != cli.OK || len(lines) != 12 || !strings.HasPrefix(strings.TrimSpace(lines[1]), "sand") || !strings.HasPrefix(strings.TrimSpace(lines[11]), "clay") {
+		t.Errorf("%+v", s)
+	}
+	if !strings.Contains(run().err, "help files, units, crops or soils") {
+		t.Error("the overview does not name the topics")
+	}
+}

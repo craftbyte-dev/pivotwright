@@ -47,6 +47,7 @@ func runCompletion(e env, args []string) error {
 		b.WriteString("# pivotwright completion for bash: source this file, or put it in bash_completion.d\n")
 		b.WriteString("_pivotwright() {\n  local cur=${COMP_WORDS[COMP_CWORD]}\n  if [ \"$COMP_CWORD\" -eq 1 ]; then\n")
 		fmt.Fprintf(&b, "    COMPREPLY=($(compgen -W %q -- \"$cur\"))\n    return\n  fi\n", strings.Join(append(names(), "help", "version"), " "))
+		fmt.Fprintf(&b, "  if [ \"${COMP_WORDS[1]}\" = help ]; then\n    COMPREPLY=($(compgen -W %q -- \"$cur\"))\n    return\n  fi\n", strings.Join(append(names(), topicNames()...), " "))
 		b.WriteString("  case ${COMP_WORDS[1]} in\n")
 		for _, n := range names() {
 			fmt.Fprintf(&b, "    %s) opts=%q ;;\n", n, optionWords(n))
@@ -79,4 +80,14 @@ func zshOptions(cmd string) string {
 		parts = append(parts, fmt.Sprintf("'--%s[%s]'", f.Name, u))
 	}
 	return strings.Join(parts, " ")
+}
+
+// topicNames lists the help topics in order.
+func topicNames() []string {
+	out := make([]string, 0, len(topics))
+	for n := range topics {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
 }

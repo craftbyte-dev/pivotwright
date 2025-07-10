@@ -16,6 +16,10 @@ func TestBashCompletion(t *testing.T) {
 	if r.code != cli.OK || !strings.Contains(r.out, "complete -o filenames -F _pivotwright pivotwright") {
 		t.Fatalf("%+v", r)
 	}
+	// after help come the commands and the topics
+	if !strings.Contains(r.out, `= help ]`) || !strings.Contains(r.out, "uniformity crops files soils units") {
+		t.Errorf("no help completion in\n%s", r.out)
+	}
 	for _, want := range []string{"package)", "schedule)", `depth) opts="--depth --humidity --net --temperature --units --wind"`, "--allow", "--svg"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("missing %q", want)
